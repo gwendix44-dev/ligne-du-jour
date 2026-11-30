@@ -165,6 +165,7 @@ export function setDayType(date, type, travel) {
     d.type = type; d.travel = type === 'travel' ? travel : null;
     d.tasks = generatePlan(date, type, d.travel);
     for (const m of manual) {
+      if (m.fixed) { placeFixed(d, m, date); continue; }
       const s = findSlot(d.tasks, m.dur, 5 * 60, 1440, m.start, true);
       m.start = s != null ? s : m.start; d.tasks.push(m);
     }
@@ -436,7 +437,7 @@ export function regenerateFuture() {
       const d = st.days[date]; if (d.tasks.some(x => x.done)) continue;
       const manual = d.tasks.filter(x => x.kind === 'manual');
       d.tasks = generatePlan(date, d.type, d.travel);
-      for (const m of manual) { const s = findSlot(d.tasks, m.dur, 300, 1440, m.start, true); if (s != null) m.start = s; d.tasks.push(m); }
+      for (const m of manual) { if (m.fixed) { placeFixed(d, m, date); continue; } const s = findSlot(d.tasks, m.dur, 300, 1440, m.start, true); if (s != null) m.start = s; d.tasks.push(m); }
       d.tasks.sort((a, b) => a.start - b.start);
     }
   });
@@ -564,27 +565,33 @@ export function freeNow(date = today()) {
   return { start: n, len: next ? next.start - n : 0, next: next ? next.title : null };
 }
 // Rendez-vous à heure fixe : replace les tâches en conflit
+// Place un événement fixe dans une journée (brouillon d'état) et replace ce qui le gêne
+function placeFixed(d, t, date) {
+  const moved = []; const s0 = t.start, e0 = t.start + t.dur;
+  const hit = d.tasks.filter(x => !x.done && !x.fixed && !x.passive && x.type !== 'night' && x.start < e0 && x.start + x.dur > s0);
+  d.tasks = d.tasks.filter(x => !hit.includes(x)); d.tasks.push(t);
+  for (const o of hit) {
+    if (t.type === 'meal' && o.type === 'meal') { moved.push({ title: o.title, removed: true }); continue; }
+    let w0 = o.type === 'meal' ? H(11) + 30 : Math.max(H(6), S().settings.wake + 30), w1 = o.type === 'meal' ? H(21) + 30 : H(23);
+    if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title))) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
+    if (/^Goûter/.test(o.title)) { w0 = H(15); w1 = H(18); }
+    if (o.net) w0 = Math.max(w0, H(12));
+    if (date === today()) w0 = Math.max(w0, r5(nowMin()));
+    let ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);
+    if (ns == null && o.net) ns = findSlot(d.tasks.filter(x => x.type !== 'chill'), o.dur, w0, H(22) + 30, o.start, true);
+    if (ns != null) { const from = o.start; o.start = ns; d.tasks.push(o); moved.push({ title: o.title, from, to: ns }); }
+    else if (o.imp && t.type !== 'work') { d.tasks.push(o); moved.push({ title: o.title, conflict: true }); }
+    else moved.push({ title: o.title, dropped: true });
+  }
+  d.tasks.sort((a, b) => a.start - b.start);
+  return moved;
+}
 export function addFixedEvent(date, ev) {
-  getDay(date); let t; const moved = [];
+  getDay(date); let t, moved = [];
   update(st => {
     const d = st.days[date]; if (!d) return;
-    const s0 = ev.start, e0 = ev.start + ev.dur;
-    t = mk(ev.title, ev.type || 'busy', s0, ev.dur, { kind: 'manual', fixed: true, imp: true, note: ev.note || '', passive: ev.type === 'travel' });
-    const hit = d.tasks.filter(x => !x.done && !x.fixed && !x.passive && x.type !== 'night' && x.start < e0 && x.start + x.dur > s0);
-    d.tasks = d.tasks.filter(x => !hit.includes(x)); d.tasks.push(t);
-    for (const o of hit) {
-      if (t.type === 'meal' && o.type === 'meal') { moved.push({ title: o.title, removed: true }); continue; }
-      let w0 = o.type === 'meal' ? H(11) + 30 : Math.max(H(6), S().settings.wake + 30), w1 = o.type === 'meal' ? H(21) + 30 : H(23);
-      if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title))) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
-      if (o.net) w0 = Math.max(w0, H(12));
-      if (date === today()) w0 = Math.max(w0, r5(nowMin()));
-      let ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);
-      if (ns == null && o.net) ns = findSlot(d.tasks.filter(x => x.type !== 'chill'), o.dur, w0, H(22) + 30, o.start, true);
-      if (ns != null) { const from = o.start; o.start = ns; d.tasks.push(o); moved.push({ title: o.title, from, to: ns }); }
-      else if (o.imp && t.type !== 'work') { d.tasks.push(o); moved.push({ title: o.title, conflict: true }); }
-      else moved.push({ title: o.title, dropped: true });
-    }
-    d.tasks.sort((a, b) => a.start - b.start);
+    t = mk(ev.title, ev.type || 'busy', ev.start, ev.dur, { kind: 'manual', fixed: true, imp: true, note: ev.note || '', passive: ev.type === 'travel' });
+    moved = placeFixed(d, t, date);
   });
   return { task: t, moved };
 }
@@ -630,6 +637,7 @@ export function importSchedule(text, { replace = false } = {}) {
     const note = list.sort((a, b) => a.start - b.start).map(x => x.note).filter(Boolean).join(' · ');
     getDay(date);
     if (replace) update(st => { const d = st.days[date]; if (d) d.tasks = d.tasks.filter(t => !(t.type === 'work' && !t.done)); }, { silent: true });
+    if (getDay(date, false).type === 'free') setDayType(date, 'busy', null);
     const d = getDay(date, false);
     if (d && d.tasks.some(t => t.type === 'work' && t.start === start && t.dur === end - start)) { skipped++; continue; }
     addFixedEvent(date, { title: 'Travail', type: 'work', start, dur: end - start, note }); n++;
