@@ -68,7 +68,7 @@ function startAssistantHooks() {
 }
 
 function afterStart() {
-  if (S().planV !== 3) { regenerateFuture(); update(st => { st.planV = 3; }, { silent: true }); }
+  if (S().planV !== 4) { regenerateFuture(); update(st => { st.planV = 4; }, { silent: true }); }
   ensureAdvent();
   const info = runCatchup();
   if (info && info.moved && info.moved.length) setTimeout(() => openCatchup(info), 900);

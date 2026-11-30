@@ -9,7 +9,7 @@ const SPORT_TITLES = ['Épaules & bras', 'Abdos & gainage', 'Brûle-graisse', 'H
 // ---------- Placement ----------
 // Intervalles occupés (les tâches "passives" comme le train peuvent être chevauchées si ignorePassive)
 function busy(tasks, ignorePassive) {
-  return tasks.filter(t => !(ignorePassive && t.passive)).map(t => [t.start, t.start + t.dur]).sort((a, b) => a[0] - b[0]);
+  return tasks.filter(t => !(ignorePassive && t.passive && !t.block)).map(t => [t.start, t.start + t.dur]).sort((a, b) => a[0] - b[0]);
 }
 // Trouve le meilleur début pour une tâche de durée dur dans [w0,w1], le plus proche de "prefer"
 export function findSlot(tasks, dur, w0, w1, prefer, ignorePassive = false) {
@@ -74,9 +74,8 @@ export function generatePlan(date, type, travel) {
       add(mk('Préparation et trajet vers la gare', 'travel', W + D.douche, Math.max(15, 60 - D.douche), { note: 'Sac, billet, chargeur, batterie externe', tag: 'prep' }));
     }
     const from = travel.from ? travel.from : 'Départ', to = travel.to ? travel.to : 'Arrivée';
-    add(mk(`Train ${from} → ${to}`, 'travel', travel.dep, Math.max(15, travel.arr - travel.dep), { passive: true, tag: 'train', note: 'Départ à ' + hm(travel.dep) + ', arrivée à ' + hm(travel.arr) }));
+    add(mk(`Train ${from} → ${to}`, 'travel', travel.dep, Math.max(15, travel.arr - travel.dep), { passive: true, block: true, tag: 'train', note: 'Indisponible, rien de prévu. Dis-le à Lia si tu veux faire quelque chose. Départ à ' + hm(travel.dep) + ', arrivée à ' + hm(travel.arr) }));
     add(mk('Arrivée et installation', 'travel', travel.arr, 30, { note: 'Pose tes affaires, repère le quartier' }));
-    if (travel.arr - travel.dep >= 120) add(mk('Trier les photos du trajet', 'edit', travel.dep + 30, 45, { passive: true, tag: 'sort', note: 'Dans le train, sans scroller' }));
     morningEnd = W + 60;
   } else {
     let t0 = W;

@@ -4,7 +4,7 @@ import { h } from './ui.js';
 import { icon, TYPE_ICON } from './art.js';
 import { DAY_TYPES, TYPES, WEEK_EDIT } from './data.js';
 import { getDay, weekData } from './engine.js';
-import { today, addDays, weekStart, pad, DAYS, DAYS_S, MONTHS, pd, cap, dow, epochDay, fmt, daysBetween } from './util.js';
+import { today, nowMin, addDays, weekStart, pad, DAYS, DAYS_S, MONTHS, pd, cap, dow, epochDay, fmt, daysBetween } from './util.js';
 import { openDayType, navigate } from './sheets.js';
 
 export function renderPlanning(root, ctx) {
@@ -35,26 +35,22 @@ export function renderPlanning(root, ctx) {
     cad('insta', 'tidy', `${w.insta}/${plannedIg} photos Insta`, 'Une tous les 3 jours, 2 comptes', plannedIg ? w.insta / plannedIg : 0),
     cad('dumbbell', 'sport', `${w.sport}/${plannedSport || 4} séances`, '30 min, poids du corps', plannedSport ? w.sport / plannedSport : 0)))));
 
-  // jours
-  root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Les 7 jours'), h('small', {}, `${Math.round(w.pct * 100)} % faits`))));
-  const list = h('div', { class: 'week' });
-  w.days.forEach((wd, i) => {
-    const d = S().days[wd.date]; const isToday = wd.date === today(); const past = daysBetween(today(), wd.date) < 0; const dd = pd(wd.date);
-    const dtp = d ? DAY_TYPES[d.type] : null;
-    const pct = wd.total ? wd.done / wd.total : 0; const C = 2 * Math.PI * 15;
-    const key = d ? d.tasks.filter(t => t.tag === 'montage' || t.tag === 'ytpub' || t.tag === 'sport' || t.type === 'travel' && t.tag === 'train').slice(0, 3) : [];
-    const bars = h('div', { class: 'daybars', 'aria-hidden': 'true' }); if (d) d.tasks.forEach(t => bars.append(h('i', { 'data-t': t.type, class: t.done ? 'on' : '', style: { left: `${Math.max(0, (t.start - 360) / 1080 * 100)}%`, width: `${Math.max(1.4, t.dur / 1080 * 100)}%` } })));
-    const card = h('div', { class: 'daycard' + (isToday ? ' now' : '') + (past ? ' past' : ''), role: 'button', tabindex: 0, 'aria-label': `${DAYS[dd.getDay()]} ${dd.getDate()}`, onclick: () => navigate('today', { date: wd.date }), onkeydown: e => { if (e.key === 'Enter') navigate('today', { date: wd.date }); } },
-      h('div', { class: 'dn' }, h('small', {}, DAYS_S[dd.getDay()]), h('b', {}, String(dd.getDate()))),
-      h('div', { class: 'grow dmid' },
-        h('div', { class: 'dline' }, dtp ? h('span', { class: 'dtchip', 'data-t': dtp.t }, h('i', { html: icon(dtp.icon, 13) }), dtp.label.replace('Journée ', '')) : h('span', { class: 'muted', style: { fontWeight: 700, fontSize: '13px' } }, 'Non ouverte'), ...(d && d.type === 'travel' && d.travel ? [h('span', { class: 'muted', style: { fontWeight: 700, fontSize: '12.5px' } }, `${fmt(d.travel.dep)} → ${fmt(d.travel.arr)}`)] : [])),
-        key.length ? h('div', { class: 'dkey' }, key.map(t => t.title.replace('Séance : ', '').replace('Train ', '🚆 ')).join(' · ')) : (d ? h('div', { class: 'dkey' }, d.type === 'busy' ? 'Programme allégé' : '') : null),
-        bars),
-      h('div', { class: 'ring' }, h('svg', { viewBox: '0 0 40 40' }, h('circle', { cx: 20, cy: 20, r: 15, fill: 'none', stroke: 'var(--line)', 'stroke-width': 5 }), h('circle', { cx: 20, cy: 20, r: 15, fill: 'none', stroke: pct >= .6 ? 'var(--c-meal)' : 'var(--c-sport)', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': C * (1 - pct), transform: 'rotate(-90 20 20)' })), h('span', {}, wd.total ? Math.round(pct * 100) : '–')),
-      !past ? h('button', { class: 'iconbtn mini-btn', 'aria-label': 'Changer le type de journée', onclick: e => { e.stopPropagation(); openDayType(wd.date); }, html: icon('swap') }) : null);
-    list.append(card);
+  // emploi du temps : jours de gauche à droite, heures de haut en bas
+  root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ton emploi du temps'), h('small', {}, `${Math.round(w.pct * 100)} % faits`))));
+  const PX = 30; let h0 = 6; w.days.forEach(wd => (S().days[wd.date]?.tasks || []).forEach(t => { h0 = Math.min(h0, Math.floor(t.start / 60)); })); const h1 = 24, H = (h1 - h0) * PX;
+  const gut = h('div', { class: 'tt-gut', style: { height: H + 'px' } }); for (let k = h0; k < h1; k += 2) gut.append(h('span', { style: { top: (k - h0) * PX + 'px' } }, k + 'h'));
+  const tt = h('div', { class: 'tt' }, h('div', { class: 'tt-corner' }), ...w.days.map(wd => { const dd = pd(wd.date); const isT = wd.date === today(); return h('button', { class: 'tt-head' + (isT ? ' now' : ''), 'aria-label': `${DAYS[dd.getDay()]} ${dd.getDate()}`, onclick: () => navigate('today', { date: wd.date }) }, h('small', {}, DAYS_S[dd.getDay()]), h('b', {}, String(dd.getDate()))); }), gut);
+  w.days.forEach(wd => {
+    const d = S().days[wd.date]; const isT = wd.date === today(); const past = daysBetween(today(), wd.date) < 0;
+    const col = h('div', { class: 'tt-col' + (isT ? ' now' : '') + (past ? ' past' : ''), style: { height: H + 'px' }, onclick: () => navigate('today', { date: wd.date }) });
+    if (d) d.tasks.filter(t => t.type !== 'night' || t.dur < 600).forEach(t => {
+      const top = Math.max(0, (t.start - h0 * 60) / 60 * PX), hh = Math.max(5, Math.min(t.dur / 60 * PX, H - top) - 1);
+      col.append(h('i', { class: 'tt-b' + (t.done ? ' on' : '') + (t.opt ? ' opt' : '') + (t.tag === 'train' ? ' train' : ''), 'data-t': t.type, title: `${fmt(t.start)} ${t.title}`, style: { top: top + 'px', height: hh + 'px' } }, hh >= 14 ? h('span', {}, t.title.replace('Séance : ', '').replace(/^Train .*/, 'Train')) : null));
+    });
+    if (isT) { const n = nowMin(); if (n >= h0 * 60) col.append(h('u', { class: 'tt-now', style: { top: (n - h0 * 60) / 60 * PX + 'px' } })); }
+    tt.append(col);
   });
-  root.append(I(list));
+  root.append(I(h('section', { class: 'card ttwrap' }, tt)));
 
   // semaine type
   root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ta semaine vidéo'), h('small', {}, 'à rebours depuis samedi'))));

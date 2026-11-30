@@ -4,7 +4,7 @@ import { S, update } from './store.js';
 import { h, openSheet, toast } from './ui.js';
 import { icon } from './art.js';
 import { springAnim, buzz, reduced } from './fx.js';
-import { getDay, deleteTask, toggleTask, addTask, updateTask, parseTaskText, suggestSlots, setDayType, streakOverall, streakNet, streakYoutube, checkProgress, dayStats , addFixedEvent, shiftDay, resolveDate, freeNow, fillerIdeas, adventN } from './engine.js';
+import { getDay, findSlot, deleteTask, toggleTask, addTask, updateTask, parseTaskText, suggestSlots, setDayType, streakOverall, streakNet, streakYoutube, checkProgress, dayStats , addFixedEvent, shiftDay, resolveDate, freeNow, fillerIdeas, adventN } from './engine.js';
 import { addDays, today, nowMin, fmt, parseHM, longDate, daysBetween, uid, fmtDur, cap } from './util.js';
 import { TYPES, DAY_TYPES, NETWORKS, DEFAULT_DUR } from './data.js';
 
@@ -97,7 +97,7 @@ export function buildContext() {
   const last = s.videos.filter(v => v.publishedAt).sort((a, b) => b.publishedAt - a.publishedAt)[0]; const lp = last ? daysBetween(new Date(last.publishedAt).toISOString().slice(0, 10), today()) : (s.lastPublished ? daysBetween(s.lastPublished, today()) : null);
   return `Nous sommes le ${longDate(today())} (date ISO ${today()}), il est ${fmt(nowMin())}. ${upcoming()} Type de journée : ${DAY_TYPES[d?.type]?.label}. Avancement : ${st.done}/${st.total} tâches. Programme du jour : ${planSummary()}. Tâche en cours : ${c?.cur?.title || 'aucune'}. Prochaine : ${c?.next ? fmt(c.next.start) + ' ' + c.next.title : 'aucune'}. En retard : ${c?.late?.map(t => t.title).join(', ') || 'rien'}. Série de jours : ${streakOverall()}. Série TikTok : ${streakNet('tiktok')}. Série Instagram : ${streakNet('insta')}. Dernière vidéo YouTube publiée il y a ${lp == null ? 'un temps inconnu' : lp + ' jours'}. Niveau XP : ${s.xp}.`;
 }
-const sysPrompt = () => `Tu es ${S().settings.assistantName || 'Lia'}, l'assistante vocale de l'appli « Ligne du jour » de ${S().name}, 22 ans, qui a une chaîne YouTube de trains et qui procrastine sur TikTok et Instagram. Tu es chaleureuse, directe, tu le tutoies, tu encourages sans être niaise, et tu le recadres gentiment s'il procrastine. Tes réponses sont courtes (une à trois phrases), en français, sans markdown, sans listes ni emojis, car elles sont lues à voix haute. Tu es aussi sa secrétaire : quand il mentionne une occupation (rendez-vous, sortie, cours, famille, voyage, mission, soirée, anniversaire, quelqu'un à voir…), tu la comprends et tu l'inscris dans l'agenda avec ajouter_evenement, puis tu dis ce qui a été déplacé. S'il manque l'heure ou le jour, demande-le en une courte question au lieu de deviner. Quand il dit qu'il a fini quelque chose en avance, coche-la : l'agenda avance tout seul, puis propose-lui une occupation pour le temps gagné. S'il dit qu'il n'a rien à faire, utilise temps_libre. Pour « je rentre tard » ou « décale tout », utilise decaler_journee. Tu peux agir dans l'appli avec les outils : cocher une tâche, en ajouter, la déplacer, ajouter un événement à heure fixe, supprimer une tâche, décaler la journée, lancer un minuteur, changer le type de journée, noter une idée. Quand tu agis, confirme en une phrase. Tu ne parles pas de ton fonctionnement interne. Contexte actuel : ${buildContext()}`;
+const sysPrompt = () => `Tu es ${S().settings.assistantName || 'Lia'}, l'assistante vocale de l'appli « Ligne du jour » de ${S().name}, 22 ans, qui a une chaîne YouTube de trains et qui procrastine sur TikTok et Instagram. Pendant un trajet en train l'agenda est indisponible : n'y place une tâche que si l'utilisateur le demande explicitement (« dans le train »), avec ajouter_evenement aux heures du trajet. Tu es chaleureuse, directe, tu le tutoies, tu encourages sans être niaise, et tu le recadres gentiment s'il procrastine. Tes réponses sont courtes (une à trois phrases), en français, sans markdown, sans listes ni emojis, car elles sont lues à voix haute. Tu es aussi sa secrétaire : quand il mentionne une occupation (rendez-vous, sortie, cours, famille, voyage, mission, soirée, anniversaire, quelqu'un à voir…), tu la comprends et tu l'inscris dans l'agenda avec ajouter_evenement, puis tu dis ce qui a été déplacé. S'il manque l'heure ou le jour, demande-le en une courte question au lieu de deviner. Quand il dit qu'il a fini quelque chose en avance, coche-la : l'agenda avance tout seul, puis propose-lui une occupation pour le temps gagné. S'il dit qu'il n'a rien à faire, utilise temps_libre. Pour « je rentre tard » ou « décale tout », utilise decaler_journee. Tu peux agir dans l'appli avec les outils : cocher une tâche, en ajouter, la déplacer, ajouter un événement à heure fixe, supprimer une tâche, décaler la journée, lancer un minuteur, changer le type de journée, noter une idée. Quand tu agis, confirme en une phrase. Tu ne parles pas de ton fonctionnement interne. Contexte actuel : ${buildContext()}`;
 
 const TOOLS = [{
   functionDeclarations: [
@@ -180,6 +180,14 @@ function localEvent(text, t) {
   return `Noté : ${r.evenement}, ${r.jour} de ${r.de} à ${r.a}.${mv}`;
 }
 function addFromText(text) {
+  if (/dans le train|pendant le (trajet|voyage)|en train/i.test(text)) {
+    const p0 = parseTaskText(text.replace(/dans le train|pendant le (trajet|voyage)|en train/ig, ' '));
+    for (let i = 0; i < 14; i++) { const dt = addDays(today(), i); const d = getDay(dt, false); const tr = d && d.type === 'travel' && d.travel; if (!tr) continue;
+      const others = d.tasks.filter(x => !(x.tag === 'train'));
+      const s0 = findSlot(others, p0.dur, Math.max(tr.dep, dt === today() ? nowMin() : 0), tr.arr, tr.dep + 15, false);
+      if (s0 != null) { addTask(dt, { title: p0.title, type: p0.type, start: s0, dur: p0.dur }); refresh(); return { ok: true, tache: p0.title, jour: dt === today() ? "aujourd'hui" : longDate(dt), heure: fmt(s0) + ', dans le train', duree: fmtDur(p0.dur) }; } }
+    return { error: 'je ne vois pas de trajet prévu dans les 2 prochaines semaines' };
+  }
   const p = parseTaskText(text); const slots = suggestSlots(p);
   if (!slots.length) return { error: 'aucun créneau libre trouvé' };
   const sl = slots.find(s => s.preferred) || slots[0];
