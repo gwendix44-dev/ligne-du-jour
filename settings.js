@@ -81,6 +81,7 @@ export function renderSettings(root, ctx) {
 
   // Objectifs
   const lastPub = h('input', { class: 'input', type: 'date', value: s.lastPublished || '' }); lastPub.onchange = () => { update(x => { x.lastPublished = lastPub.value || null; }); };
+  root.append(I(card('Calendrier de l\'avent', 'sparkle', toggle('Avent Instagram (1er au 24 décembre)', 'Un post par compte chaque jour, créé la veille. Si demain tu voyages, tu les programmes la veille.', st.advent !== false, v => { save(x => { x.advent = v; }); }), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Les comptes sont ceux nommés dans « Profil et rythme » (par défaut Train et Avion).'))));
   root.append(I(card('Chaîne YouTube', 'youtube', h('div', { class: 'field' }, h('label', {}, 'Dernière vidéo publiée (avant l\'appli)'), lastPub), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Sert à te prévenir quand ça fait plus de 7 jours.'))));
 
   // Données

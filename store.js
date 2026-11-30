@@ -7,7 +7,7 @@ const KEY = 'ligne-du-jour.v1';
 
 export const defaultSettings = () => ({
   wake: 540, bed: 1440, sportDays: [1, 3, 5, 0],
-  insta1: 'Compte 1', insta2: 'Compte 2',
+  insta1: 'Train', insta2: 'Avion', advent: true,
   notif: true, notifTypes: {}, spoken: false, sound: true, haptics: true, motion: 'auto',
   geminiKey: '', model: 'gemini-flash-latest', voiceURI: '', rate: 1.02, pitch: 1.12,
   colors: {}, antiScroll: true, assistantName: 'Lia', muted: false,
@@ -27,6 +27,8 @@ try {
   const f = fresh();
   for (const k of Object.keys(f)) if (state[k] === undefined) state[k] = f[k];
   state.settings = { ...defaultSettings(), ...state.settings };
+  if (state.settings.insta1 === 'Compte 1') state.settings.insta1 = 'Train';
+  if (state.settings.insta2 === 'Compte 2') state.settings.insta2 = 'Avion';
   state.counters = { ...f.counters, ...state.counters };
   state.focus = { ...f.focus, ...state.focus };
 } catch (e) { console.warn('Données illisibles, nouvel état', e); state = fresh(); }

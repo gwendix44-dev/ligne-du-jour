@@ -119,6 +119,7 @@ export function generatePlan(date, type, travel) {
     const ig = mk('Photo Instagram', 'social', 0, 10, { tag: 'insta', imp: true, net: 'insta', note: 'La même photo sur les deux comptes', subs: [{ label: st.insta1, done: false }, { label: st.insta2, done: false }] });
     place(ig, H(14), H(21), H(17) + 30, 10);
   }
+  applyAdvent(tasks, date, type);
   tasks.sort((a, b) => a.start - b.start);
   return tasks;
 }
@@ -152,6 +153,7 @@ export function setDayType(date, type, travel) {
     }
     d.tasks.sort((a, b) => a.start - b.start);
   });
+  adventResyncEve(date);
 }
 
 // ---------- Actions sur les tâches ----------
@@ -418,4 +420,55 @@ export function regenerateFuture() {
       d.tasks.sort((a, b) => a.start - b.start);
     }
   });
+}
+
+// ---------- Calendrier de l'avent Instagram (1er au 24 décembre, un post par compte) ----------
+export const adventN = date => { const d = pd(date); return S().settings.advent !== false && d.getMonth() === 11 && d.getDate() >= 1 && d.getDate() <= 24 ? d.getDate() : 0; };
+const tomorrowType = date => S().days[addDays(date, 1)]?.type || 'free';
+// Insère (ou remet à jour) les tâches de l'avent sur une liste de tâches
+export function applyAdvent(tasks, date, type) {
+  const st = S().settings; const n = adventN(date), m = adventN(addDays(date, 1));
+  const place = (t, w0, w1, pref) => { let s = findSlot(tasks, t.dur, w0, w1, pref, true); if (s == null) return false; t.start = s; tasks.push(t); return true; };
+  const drop = fn => { for (let i = tasks.length - 1; i >= 0; i--) if (fn(tasks[i]) && !tasks[i].done && tasks[i].kind !== 'manual') tasks.splice(i, 1); };
+  // 1) publication du jour
+  if (n && !tasks.some(t => t.tag === 'advent')) {
+    drop(t => t.tag === 'insta' && /Photo Instagram/.test(t.title));
+    const subs = [{ label: st.insta1, done: false }, { label: st.insta2, done: false }];
+    const prog = type === 'travel';
+    const t = prog
+      ? mk(`Vérifier les posts programmés (case ${n})`, 'social', 0, 5, { tag: 'advent', imp: true, net: 'insta', subs, note: 'Programmés hier soir. Regarde qu\'ils sont bien partis sur les deux comptes.' })
+      : mk(`Calendrier de l'avent : case ${n}`, 'social', 0, 10, { tag: 'advent', imp: true, net: 'insta', subs, note: 'Un post par compte, train et avion.' });
+    place(t, H(8), H(21), prog ? H(18) : H(18));
+  }
+  // 2) création des posts de demain (la veille, ou programmation si demain on voyage)
+  syncCreate(tasks, date);
+}
+function syncCreate(tasks, date) {
+  const m = adventN(addDays(date, 1)); if (!m) return;
+  const old = tasks.findIndex(t => t.tag === 'advent-create'); if (old >= 0 && tasks[old].done) return; if (old >= 0) tasks.splice(old, 1);
+  const eve = tomorrowType(date) === 'travel';
+  const dur = eve ? 50 : 30;
+  const t = mk(eve ? `Créer et programmer les posts de demain (case ${m})` : `Créer les posts de demain (case ${m})`, 'social', 0, dur, { tag: 'advent-create', imp: true, note: eve ? 'Demain tu voyages : programme-les dans Instagram pour les deux comptes.' : 'Une photo train et une photo avion, légende prête.' });
+  const tryPlace = () => { const s = findSlot(tasks, dur, H(19) + 30, H(23), H(20) + 25, true); if (s == null) return false; t.start = s; tasks.push(t); return true; };
+  if (tryPlace()) return;
+  tasks.splice(0, tasks.length, ...tasks.filter(x => x.done || x.kind === 'manual' || !(x.title === 'Préparer demain' || (x.tag === 'sort' && /léger/.test(x.title)))));
+  if (tryPlace()) return;
+  tasks.splice(0, tasks.length, ...tasks.filter(x => x.done || x.kind === 'manual' || x.title !== 'Rangement de la chambre'));
+  if (!tryPlace()) { t.dur = 20; tryPlace(); }
+}
+// Pour les journées déjà créées : ajoute les tâches de l'avent manquantes (idempotent)
+export function ensureAdvent() {
+  const t0 = today(); let n = 0;
+  update(st => {
+    for (const date of Object.keys(st.days)) {
+      if (daysBetween(t0, date) < 0 || daysBetween(t0, date) > 40) continue;
+      const d = st.days[date]; if (d.adv) continue; d.adv = true;
+      applyAdvent(d.tasks, date, d.type); d.tasks.sort((a, b) => a.start - b.start); n++;
+    }
+  }, { silent: true });
+}
+// Quand le type de jour change, la tâche de création de la veille change aussi
+export function adventResyncEve(date) {
+  const eveDate = addDays(date, -1);
+  update(st => { const d = st.days[eveDate]; if (d && daysBetween(today(), eveDate) >= 0) { syncCreate(d.tasks, eveDate); d.tasks.sort((a, b) => a.start - b.start); } }, { silent: true });
 }
