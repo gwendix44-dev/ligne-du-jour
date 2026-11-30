@@ -174,7 +174,7 @@ export function setDayType(date, type, travel) {
 }
 
 // ---------- Actions sur les tâches ----------
-export const XP_BASE = { sport: 20, edit: 25, social: 12, project: 15, walk: 12, tidy: 10, morning: 8, meal: 6, chill: 6, night: 8, travel: 10 };
+export const XP_BASE = { sport: 20, edit: 25, social: 12, project: 15, walk: 12, tidy: 10, morning: 8, work: 10, meal: 6, chill: 6, night: 8, travel: 10 };
 export function taskXp(t) { return Math.round((XP_BASE[t.type] || 8) + Math.min(20, t.dur / 15)); }
 
 export function toggleTask(date, id, force) {
@@ -235,6 +235,7 @@ const TYPE_WORDS = [
   ['walk', /\b(marche|marcher|balade|promenade|sortie|prendre l'air|prendre l'air|dehors)\b/],
   ['tidy', /\b(ranger|rangement|ménage|nettoyer|vaisselle|lessive|linge|courses?|poubelles?|trier mes affaires)\b/],
   ['chill', /\b(film|série|serie|jeu|jouer|jeux|détente|détendre|lire|lecture|musique|netflix)\b/],
+  ['work', /\b(travail|travailler|boulot|taf|mission|intérim|interim|shift|service|bureau|accueil|hôte|hote)\b/],
   ['busy', /\b(rdv|rendez-vous|rendez vous|dentiste|médecin|docteur|kiné|coiffeur|réunion|entretien|permanence|rencontre|je vois|anniversaire|mariage|soirée chez|chez mes|famille|resto|restaurant|bar|cinéma|concert)\b/],
   ['travel', /\b(train|voyage|gare|billet|trajet|valise|valises|interrail|tgv|spotting|spotter)\b/],
   ['meal', /\b(manger|repas|déjeuner|dejeuner|dîner|diner|petit[- ]déj|cuisiner|cuisine|goûter|gouter)\b/],
@@ -494,7 +495,7 @@ export function adventResyncEve(date) {
 
 // ---------- Agenda en temps réel ----------
 const r5 = m => Math.ceil(m / 5) * 5;
-const isAnchor = t => t.done || t.passive || t.fixed || t.net || t.tag === 'advent' || t.tag === 'advent-create' || ['meal', 'night', 'travel', 'chill', 'busy'].includes(t.type);
+const isAnchor = t => t.done || t.passive || t.fixed || t.net || t.tag === 'advent' || t.tag === 'advent-create' || ['meal', 'night', 'travel', 'chill', 'busy', 'work'].includes(t.type);
 let lastAdapt = null;
 // Tâche finie avant l'heure : on avance la suite jusqu'au prochain repère (repas, film, soirée, rendez-vous)
 export function adaptEarly(date, id) {
@@ -574,6 +575,7 @@ export function addFixedEvent(date, ev) {
     for (const o of hit) {
       if (t.type === 'meal' && o.type === 'meal') { moved.push({ title: o.title, removed: true }); continue; }
       let w0 = o.type === 'meal' ? H(11) + 30 : Math.max(H(6), S().settings.wake + 30), w1 = o.type === 'meal' ? H(21) + 30 : H(23);
+      if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title) || o.tag === 'sport')) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
       if (o.net) w0 = Math.max(w0, H(12));
       if (date === today()) w0 = Math.max(w0, r5(nowMin()));
       const ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);

@@ -106,7 +106,7 @@ const TOOLS = [{
     { name: 'deplacer_tache', description: 'Déplace une tâche du jour à une heure précise (HH:MM).', parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, heure: { type: 'STRING' } }, required: ['titre', 'heure'] } },
     { name: 'lancer_minuteur', description: 'Lance un minuteur : concentration (25 min), deux_minutes, ou seance_sport.', parameters: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['concentration', 'deux_minutes', 'seance_sport'] } }, required: ['type'] } },
     { name: 'changer_type_journee', description: 'Change le type de journée. Pour voyage, donne départ et arrivée du train (HH:MM).', parameters: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['libre', 'occupee', 'voyage'] }, depart: { type: 'STRING' }, arrivee: { type: 'STRING' } }, required: ['type'] } },
-    { name: 'ajouter_evenement', description: "Ajoute à l'agenda une occupation à date et heure précises (rendez-vous, sortie, cours, voyage, visite…). Les tâches qui se chevauchent sont replacées automatiquement.", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, date: { type: 'STRING', description: "YYYY-MM-DD, ou 'demain', 'jeudi'…" }, debut: { type: 'STRING', description: 'HH:MM' }, fin: { type: 'STRING', description: 'HH:MM (optionnel)' }, duree_min: { type: 'NUMBER', description: 'si pas de fin' }, type: { type: 'STRING', enum: ['rdv', 'repas', 'sport', 'sortie', 'voyage', 'projet', 'detente'], description: 'rdv par défaut' } }, required: ['titre', 'debut'] } },
+    { name: 'ajouter_evenement', description: "Ajoute à l'agenda une occupation à date et heure précises (rendez-vous, sortie, cours, voyage, visite…). Les tâches qui se chevauchent sont replacées automatiquement.", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, date: { type: 'STRING', description: "YYYY-MM-DD, ou 'demain', 'jeudi'…" }, debut: { type: 'STRING', description: 'HH:MM' }, fin: { type: 'STRING', description: 'HH:MM (optionnel)' }, duree_min: { type: 'NUMBER', description: 'si pas de fin' }, type: { type: 'STRING', enum: ['rdv', 'travail', 'repas', 'sport', 'sortie', 'voyage', 'projet', 'detente'], description: 'rdv par défaut' } }, required: ['titre', 'debut'] } },
     { name: 'supprimer_tache', description: "Supprime une tâche de l'agenda (aujourd'hui par défaut).", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, date: { type: 'STRING' } }, required: ['titre'] } },
     { name: 'decaler_journee', description: "Décale vers plus tard le reste de la journée d'un nombre de minutes (négatif pour avancer n'est pas permis).", parameters: { type: 'OBJECT', properties: { minutes: { type: 'NUMBER' } }, required: ['minutes'] } },
     { name: 'temps_libre', description: "Donne le temps libre actuel et quelques idées pour l'occuper.", parameters: { type: 'OBJECT', properties: {} } },
@@ -143,7 +143,7 @@ function runTool(name, a) {
     if (name === 'ajouter_evenement') {
       const date = resolveDate(a.date); const start = parseHM(a.debut); const end = a.fin ? parseHM(a.fin) : start + Math.round(a.duree_min || 60);
       if (end <= start) return { error: "la fin doit être après le début" };
-      const type = { rdv: 'busy', repas: 'meal', sport: 'sport', sortie: 'walk', voyage: 'travel', projet: 'project', detente: 'chill' }[a.type] || 'busy';
+      const type = { rdv: 'busy', travail: 'work', repas: 'meal', sport: 'sport', sortie: 'walk', voyage: 'travel', projet: 'project', detente: 'chill' }[a.type] || 'busy';
       const r = addFixedEvent(date, { title: cap(String(a.titre)), type, start, dur: end - start }); refresh();
       return { ok: true, evenement: r.task.title, jour: date === today() ? "aujourd'hui" : longDate(date), de: fmt(start), a: fmt(end), deplacees: r.moved.filter(m => m.to != null).map(m => `${m.title} ${fmt(m.from)}→${fmt(m.to)}`), supprimees: r.moved.filter(m => m.dropped || m.removed).map(m => m.title), conflits: r.moved.filter(m => m.conflict).map(m => m.title) };
     }
@@ -174,7 +174,7 @@ function localEvent(text, t) {
   for (let i = 0; i < 3; i++) title = title.replace(/^(à|a|j'ai|je vais|je vois|il y a|j'ai prévu|ce soir|demain)\s+/i, '');
   title = title.replace(/^(un |une |mon |ma )?(rendez-vous|rdv)\s*(chez|avec|à|pour)?\s*(le |la |l'|un |une )?/i, m => 'rdv ').replace(/^rdv\s*$/, 'rendez-vous').replace(/^rdv /, 'Rdv ');
   title = cap(title);
-  const r = runTool('ajouter_evenement', { titre: title, date, debut: fmt(start), fin: fmt(end), type: /repas|resto|restaurant|dejeuner|diner/.test(t) ? 'repas' : 'rdv' });
+  const r = runTool('ajouter_evenement', { titre: title, date, debut: fmt(start), fin: fmt(end), type: /repas|resto|restaurant|dejeuner|diner/.test(t) ? 'repas' : /travail|boulot|mission|interim|shift/.test(t) ? 'travail' : 'rdv' });
   if (r.error) return r.error;
   const mv = r.deplacees.length ? ` J'ai déplacé : ${r.deplacees.join(', ')}.` : '';
   return `Noté : ${r.evenement}, ${r.jour} de ${r.de} à ${r.a}.${mv}`;

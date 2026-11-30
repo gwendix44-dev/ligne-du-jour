@@ -24,6 +24,7 @@ const P = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.3l3.3 2"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.8h5M12 2.8v3.2"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  briefcase: '<rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 13h17"/>',
   bolt: '<path d="M13 2.8 5.5 13.2h5.8L10.3 21.2 18.5 10.6h-5.9z"/>',
   star: '<path d="m12 3.2 2.7 5.6 6.1.8-4.5 4.2 1.2 6-5.5-3-5.5 3 1.2-6L3.2 9.6l6.1-.8z"/>',
   bed: '<path d="M3.5 18.5V6M3.5 14h17v4.5M20.5 14v-2.2a3 3 0 0 0-3-3H11.5V14"/><circle cx="7.3" cy="10.8" r="1.9"/>',
@@ -54,7 +55,7 @@ const P = {
   youtube: '<rect x="2.8" y="5.5" width="18.4" height="13" rx="4"/><path d="m10.2 9.2 4.6 2.8-4.6 2.8z" fill="currentColor"/>',
 };
 // types de tâche -> icône
-export const TYPE_ICON = { morning: 'sun', meal: 'bowl', sport: 'dumbbell', edit: 'clapper', social: 'heart', project: 'code', walk: 'tree', tidy: 'sparkle', chill: 'play', night: 'moon', travel: 'train', busy: 'calendar' };
+export const TYPE_ICON = { morning: 'sun', meal: 'bowl', sport: 'dumbbell', edit: 'clapper', social: 'heart', project: 'code', walk: 'tree', tidy: 'sparkle', chill: 'play', night: 'moon', travel: 'train', work: 'briefcase', busy: 'calendar' };
 
 export function icon(name, size) {
   const s = size ? ` width="${size}" height="${size}"` : '';

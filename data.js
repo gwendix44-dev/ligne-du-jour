@@ -1,6 +1,7 @@
 // Données de référence : types de tâches, exercices, séances, défis, badges, niveaux
 export const TYPES = {
   morning: { label: 'Lever & routine', short: 'Routine', color: '#FFC21A' },
+  work: { label: 'Travail & mission', short: 'Travail', color: '#B07A3B' },
   meal: { label: 'Repas', short: 'Repas', color: '#43C85B' },
   sport: { label: 'Sport', short: 'Sport', color: '#FF6B5B' },
   edit: { label: 'Montage vidéo', short: 'Montage', color: '#8B5CF6' },
@@ -14,7 +15,7 @@ export const TYPES = {
   busy: { label: 'Rendez-vous & occupé', short: 'Rdv', color: '#7A8BA8' },
 };
 export const TYPE_KEYS = Object.keys(TYPES);
-export const DEFAULT_DUR = { morning: 20, meal: 45, sport: 30, edit: 90, social: 15, project: 45, walk: 30, tidy: 20, chill: 60, night: 30, travel: 60, busy: 60 };
+export const DEFAULT_DUR = { morning: 20, meal: 45, sport: 30, edit: 90, social: 15, project: 45, walk: 30, tidy: 20, chill: 60, night: 30, travel: 60, busy: 60, work: 240 };
 export const DAY_TYPES = {
   free: { label: 'Journée libre', desc: 'Programme complet : routine, sport, montage, sortie', icon: 'sun', t: 'morning' },
   busy: { label: 'Journée occupée', desc: "Seulement l'essentiel : repas, mini-routine, coucher", icon: 'bolt', t: 'tidy' },

@@ -13,7 +13,7 @@ const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { de
 export const changed = () => emit('data-changed');
 export const navigate = (tab, extra = {}) => emit('navigate', { tab, ...extra });
 
-export function typeGrid(value, onChange, keys = TYPE_KEYS) {
+export function typeGrid(value, onChange, keys = TYPE_KEYS.filter(k => k !== 'morning' || value === 'morning')) {
   const grid = h('div', { class: 'typegrid' });
   keys.forEach(k => grid.append(h('button', { 'data-t': k, 'aria-pressed': String(k === value), onclick: e => { grid.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); onChange(k); buzz(8); } }, h('span', { html: icon(TYPE_ICON[k]) }), TYPES[k].short)));
   return grid;
@@ -64,7 +64,7 @@ export function openAdd({ date, start, text = '' } = {}) {
       const travelBox = h('div', { class: 'field hidden' },
         h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'De'), (() => { const i = h('input', { class: 'input', placeholder: 'Nantes' }); i.oninput = () => { fx.from = i.value.trim(); }; return i; })()), h('div', { class: 'field grow' }, h('label', {}, 'Vers'), (() => { const i = h('input', { class: 'input', placeholder: 'Paris' }); i.oninput = () => { fx.to = i.value.trim(); }; return i; })())),
         h('label', { class: 'checkrow' }, (() => { const c = h('input', { type: 'checkbox', checked: true }); c.onchange = () => { fx.adapt = c.checked; }; return c; })(), h('span', {}, 'Adapter le programme de cette journée au voyage')));
-      const fType = typeGrid(fx.type, k => { fx.type = k; travelBox.classList.toggle('hidden', k !== 'travel'); }, ['travel', 'busy', ...TYPE_KEYS.filter(k => k !== 'travel' && k !== 'busy' && k !== 'morning')]);
+      const fType = typeGrid(fx.type, k => { fx.type = k; travelBox.classList.toggle('hidden', k !== 'travel'); });
       const fMsg = h('div', { class: 'add-out' });
       const save = () => {
         const title = fx.title.trim() || (fx.type === 'travel' ? `Train ${fx.from || 'Départ'} → ${fx.to || 'Arrivée'}` : TYPES[fx.type].label);
