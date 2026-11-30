@@ -119,9 +119,18 @@ export function generatePlan(date, type, travel) {
     const p = findSlot(tasks, 90, H(14), H(19), H(16) + 15);
     if (p != null) add(mk('Bloc projets', 'project', p, 90, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }));
   }
+  // jour de voyage : les tâches s'adaptent et remplissent les trous disponibles (avant le départ, après l'arrivée)
+  const trWins = type === 'travel' && travel ? [[morningEnd + 10, travel.dep - 75], [travel.arr + 30, H(21)]].filter(([a, b]) => b - a >= 20) : [];
+  if (trWins.length) {
+    const fill = (title, ty, dur, opts, pref) => { for (const [a, b] of trWins) { const s = findSlot(tasks, dur, a, b, pref); if (s != null) { add(mk(title, ty, s, dur, opts)); return true; } } return false; };
+    if (st.sportDays.includes(day)) fill('Séance : ' + SPORT_TITLES[sIdx], 'sport', D.sport, { note: 'Poids du corps, après le voyage', tag: 'sport', imp: true, workout: 'ABCD'[sIdx] }, H(17));
+    if (!fill('Bloc projets', 'project', 90, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }, H(18))) fill('Bloc projets', 'project', 45, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }, H(18));
+    fill('Tri des photos du voyage', 'edit', 30, { note: 'Pas de montage lourd, juste du tri', tag: 'sort' }, H(19));
+  }
   // publications : TikTok x2 (heures choisies par l'appli) et Instagram tous les 3 jours
   const place = (t, w0, w1, pref, dur) => { const s = findSlot(tasks, dur, w0, w1, pref, true); if (s != null) { t.start = s; tasks.push(t); } };
   place(mk('TikTok n°1', 'social', 0, 10, { tag: 'tiktok', imp: true, net: 'tiktok', n: 1, note: 'Première vidéo du jour' }), W, H(15) + 30, free ? H(13) + 50 : H(12) + 40, 10);
+  if (trWins.length && !tasks.some(t => t.net === 'tiktok' && t.n === 1)) { for (const [a, b] of trWins) { if (tasks.some(t => t.net === 'tiktok' && t.n === 1)) break; place(mk('TikTok n°1', 'social', 0, 10, { tag: 'tiktok', imp: true, net: 'tiktok', n: 1, note: 'Première vidéo du jour' }), a, b, a + 20, 10); } }
   place(mk('TikTok n°2', 'social', 0, 10, { tag: 'tiktok', imp: true, net: 'tiktok', n: 2, note: 'Deuxième vidéo du jour' }), H(17), H(21) + 30, H(18) + 15, 10);
   if (ed % 3 === 0) {
     const ig = mk('Photo Instagram', 'social', 0, 10, { tag: 'insta', imp: true, net: 'insta', note: 'La même photo sur les deux comptes', subs: [{ label: st.insta1, done: false }, { label: st.insta2, done: false }] });
