@@ -265,3 +265,6 @@ output{font-weight:800;color:var(--ink-3)}
 .vhead .vring b,.vhead .vring span{font-size:20px}
 #main.screen{padding-bottom:calc(var(--nav-h) + 40px + env(safe-area-inset-bottom))}
 @media (min-width:820px){#main.screen{max-width:1260px;padding-left:136px;padding-bottom:48px}}
+.addbox{display:grid;gap:14px}
+.checkrow{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink-2);padding:6px 2px}
+.checkrow input{width:24px;height:24px;accent-color:var(--c-travel);flex:none}

@@ -1,10 +1,10 @@
 // Feuilles partagées : ajout intelligent, édition de tâche, type de journée, tentation, bilan, rattrapage
 import { S, update } from './store.js';
-import { h, openSheet, toast, confirmBox, ico } from './ui.js';
+import { h, openSheet, toast, confirmBox, ico, segmented } from './ui.js';
 import { icon, TYPE_ICON } from './art.js';
 import { TYPES, TYPE_KEYS, DAY_TYPES, IDEA_STARTERS, WORKOUTS, WORKOUT_ORDER, DEFAULT_DUR, NETWORKS } from './data.js';
-import { getDay, addTask, updateTask, deleteTask, setDayType, parseTaskText, suggestSlots, findSlot, slotChoices, weekData, checkProgress, globalStats } from './engine.js';
-import { today, nowMin, fmt, fmtDur, parseHM, longDate, shortDate, addDays, pad, weekStart, cap } from './util.js';
+import { getDay, addTask, updateTask, deleteTask, setDayType, addFixedEvent, fillerIdeas, parseTaskText, suggestSlots, findSlot, slotChoices, weekData, checkProgress, globalStats } from './engine.js';
+import { daysBetween as daysBetweenDates, today, nowMin, fmt, fmtDur, parseHM, longDate, shortDate, addDays, pad, weekStart, cap } from './util.js';
 import { buzz, sfx, springAnim, confetti } from './fx.js';
 import { openFocus, openWorkout } from './timer.js';
 import { listenOnce, canListen } from './voice.js';
@@ -52,9 +52,38 @@ export function openAdd({ date, start, text = '' } = {}) {
         prev.append(h('div', { class: 'tk-prev', 'data-t': p.type }, h('span', { class: 'ico', html: icon(TYPE_ICON[p.type]) }), h('b', {}, p.title), h('span', {}, `${TYPES[p.type].label} · ${fmtDur(p.dur)}`)));
       }
       input.addEventListener('input', preview); input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
-      inner.append(h('div', { class: 'row' }, h('div', { class: 'grow' }, input), mic), prev, h('button', { class: 'btn block', onclick: go, html: `${icon('search' in {} ? 'search' : 'sparkle')} Trouver une place` }), out, examples);
-      if (start != null) inner.prepend(h('p', { class: 'muted', style: { fontWeight: 700 } }, `Créneau choisi : ${fmt(start)}`));
-      setTimeout(() => { input.focus(); if (text) { preview(); go(); } }, 350);
+      const autoBox = h('div', { class: 'addbox' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, input), mic), prev, h('button', { class: 'btn block', onclick: go, html: `${icon('sparkle')} Trouver une place` }), out, examples);
+      // ----- mode 2 : date et heures précises, comme un agenda -----
+      const fx = { title: '', type: 'busy', date: date || today(), start: start != null ? start : Math.min(1380, Math.ceil((nowMin() + 15) / 15) * 15), end: null, from: '', to: '', adapt: true };
+      fx.end = Math.min(1439, fx.start + 60);
+      const fTitle = h('input', { class: 'input', placeholder: 'Titre, ex : Train Nantes → Paris', 'aria-label': 'Titre' }); fTitle.oninput = () => { fx.title = fTitle.value; };
+      const fDate = h('input', { class: 'input', type: 'date', value: fx.date, 'aria-label': 'Date' }); fDate.onchange = () => { if (fDate.value) fx.date = fDate.value; };
+      const fStart = h('input', { class: 'input', type: 'time', value: fmt(fx.start), 'aria-label': 'Début' }); const fEnd = h('input', { class: 'input', type: 'time', value: fmt(fx.end), 'aria-label': 'Fin' });
+      fStart.onchange = () => { const d = fx.end - fx.start; fx.start = parseHM(fStart.value); if (fx.end <= fx.start) { fx.end = Math.min(1439, fx.start + Math.max(30, d)); fEnd.value = fmt(fx.end); } else if (d > 0) { fx.end = Math.min(1439, fx.start + d); fEnd.value = fmt(fx.end); } };
+      fEnd.onchange = () => { fx.end = parseHM(fEnd.value); };
+      const travelBox = h('div', { class: 'field hidden' },
+        h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'De'), (() => { const i = h('input', { class: 'input', placeholder: 'Nantes' }); i.oninput = () => { fx.from = i.value.trim(); }; return i; })()), h('div', { class: 'field grow' }, h('label', {}, 'Vers'), (() => { const i = h('input', { class: 'input', placeholder: 'Paris' }); i.oninput = () => { fx.to = i.value.trim(); }; return i; })())),
+        h('label', { class: 'checkrow' }, (() => { const c = h('input', { type: 'checkbox', checked: true }); c.onchange = () => { fx.adapt = c.checked; }; return c; })(), h('span', {}, 'Adapter le programme de cette journée au voyage')));
+      const fType = typeGrid(fx.type, k => { fx.type = k; travelBox.classList.toggle('hidden', k !== 'travel'); });
+      const fMsg = h('div', { class: 'add-out' });
+      const save = () => {
+        const title = fx.title.trim() || (fx.type === 'travel' ? `Train ${fx.from || 'Départ'} → ${fx.to || 'Arrivée'}` : TYPES[fx.type].label);
+        if (fx.end <= fx.start) { fMsg.innerHTML = ''; fMsg.append(h('p', { class: 'warnline' }, 'La fin doit être après le début.')); return; }
+        if (daysBetweenDates(today(), fx.date) < 0) { fMsg.innerHTML = ''; fMsg.append(h('p', { class: 'warnline' }, 'Cette date est passée.')); return; }
+        let id = null, moved = [];
+        if (fx.type === 'travel' && !fx.from && !fx.to) { const m = fx.title.replace(/^train\s+/i, '').match(/^(.+?)\s*(?:→|->|>| vers )\s*(.+)$/i); if (m) { fx.from = m[1].trim(); fx.to = m[2].trim(); } }
+        if (fx.type === 'travel' && fx.adapt) { getDay(fx.date, true); setDayType(fx.date, 'travel', { dep: fx.start, arr: fx.end, from: fx.from, to: fx.to }); const d = getDay(fx.date, false); id = (d.tasks.find(t => t.tag === 'train') || {}).id; }
+        else { const r = addFixedEvent(fx.date, { title, type: fx.type, start: fx.start, dur: fx.end - fx.start }); id = r.task.id; moved = r.moved; }
+        sfx.pop(); buzz([10, 30, 10]); const dt = fx.date; api.close(); changed(); navigate('today', { date: dt, highlight: id });
+        const mv = moved.filter(m => m.to != null).length; toast(`${title} · ${fmt(fx.start)}–${fmt(fx.end)}${mv ? ` · ${mv} tâche${mv > 1 ? 's' : ''} déplacée${mv > 1 ? 's' : ''}` : ''}`, { icon: 'check', type: fx.type, action: 'Modifier', onAction: () => openTaskEditor(dt, id), ms: 5200 });
+      };
+      const fixedBox = h('div', { class: 'addbox hidden' }, h('div', { class: 'field' }, h('label', {}, 'Titre'), fTitle), h('div', { class: 'field' }, h('label', {}, 'Type'), fType), travelBox,
+        h('div', { class: 'field' }, h('label', {}, 'Date'), fDate), h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Début'), fStart), h('div', { class: 'field grow' }, h('label', {}, 'Fin'), fEnd)), fMsg,
+        h('button', { class: 'btn block coral', onclick: save, html: `${icon('check')} Ajouter à l'agenda` }));
+      const mode = segmented([{ v: 'auto', l: 'Trouver une place' }, { v: 'fixed', l: 'Date et heure' }], start != null ? 'fixed' : 'auto', v => { autoBox.classList.toggle('hidden', v !== 'auto'); fixedBox.classList.toggle('hidden', v !== 'fixed'); if (v === 'fixed') setTimeout(() => fTitle.focus(), 80); else setTimeout(() => input.focus(), 80); });
+      inner.append(mode, autoBox, fixedBox);
+      if (start != null) { autoBox.classList.add('hidden'); fixedBox.classList.remove('hidden'); }
+      setTimeout(() => { if (start == null) input.focus(); if (text) { preview(); go(); } }, 350);
     },
   });
 }
@@ -178,6 +207,19 @@ export function openCatchup(info) {
         info.dropped.forEach(m => inner.append(h('div', { class: 'tk-prev', 'data-t': m.type, style: { opacity: .8 } }, h('span', { class: 'ico', html: icon(TYPE_ICON[m.type]) }), h('b', {}, m.title), h('button', { class: 'btn soft sm', onclick: e => { api.close(); openAdd({ text: m.title }); } }, 'Reprendre'))));
       }
       inner.append(h('button', { class: 'btn block', onclick: () => api.close() }, 'C\'est reparti'));
+    },
+  });
+}
+
+// ---------- Temps libre après une tâche finie en avance ----------
+export function openGapFiller(date, start, len) {
+  openSheet({
+    title: 'Du temps pour toi', build: (inner, api) => {
+      inner.append(h('p', { class: 'muted', style: { fontWeight: 700, margin: 0 } }, `Il te reste ${fmtDur(len)} libres à partir de ${fmt(start)}. Prends une idée, ou profites-en.`));
+      const list = h('div', { class: 'slots' }); inner.append(list);
+      const draw = () => { list.innerHTML = ''; fillerIdeas(len, 4).forEach(f => list.append(h('button', { class: 'slot', 'data-t': f.type, onclick: () => { const t = addTask(date, { title: f.title, type: f.type, start, dur: Math.min(f.dur, len), imp: false }); sfx.pop(); buzz(12); api.close(); changed(); navigate('today', { date, highlight: t.id }); } }, h('b', {}, f.title), h('small', {}, `${f.dur} min · ${TYPES[f.type].short}`)))); };
+      draw();
+      inner.append(h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', onclick: draw, html: `${icon('dice')} Autres idées` }), h('button', { class: 'btn soft grow', 'data-t': 'chill', onclick: () => api.close() }, 'Je souffle')));
     },
   });
 }

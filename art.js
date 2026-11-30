@@ -54,7 +54,7 @@ const P = {
   youtube: '<rect x="2.8" y="5.5" width="18.4" height="13" rx="4"/><path d="m10.2 9.2 4.6 2.8-4.6 2.8z" fill="currentColor"/>',
 };
 // types de tâche -> icône
-export const TYPE_ICON = { morning: 'sun', meal: 'bowl', sport: 'dumbbell', edit: 'clapper', social: 'heart', project: 'code', walk: 'tree', tidy: 'sparkle', chill: 'play', night: 'moon', travel: 'train' };
+export const TYPE_ICON = { morning: 'sun', meal: 'bowl', sport: 'dumbbell', edit: 'clapper', social: 'heart', project: 'code', walk: 'tree', tidy: 'sparkle', chill: 'play', night: 'moon', travel: 'train', busy: 'calendar' };
 
 export function icon(name, size) {
   const s = size ? ` width="${size}" height="${size}"` : '';

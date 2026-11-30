@@ -3,10 +3,10 @@ import { S, update } from './store.js';
 import { h, ico, toast, celebrate } from './ui.js';
 import { icon, TYPE_ICON, trainSVG, flagSVG, emptyArt } from './art.js';
 import { TYPES, DAY_TYPES, WORKOUTS, levelOf, levelTitle, xpForLevel } from './data.js';
-import { getDay, dayStats, toggleTask, toggleSub, checkProgress, streakOverall, streakNet, streakYoutube, getChallenge, rerollChallenge, completeChallenge, logSleep, lastPublishedDays } from './engine.js';
+import { getDay, dayStats, toggleTask, toggleSub, checkProgress, undoAdapt, streakOverall, streakNet, streakYoutube, getChallenge, rerollChallenge, completeChallenge, logSleep, lastPublishedDays } from './engine.js';
 import { today, nowMin, fmt, fmtDur, addDays, longDate, cap, greeting, dow, daysBetween, pd } from './util.js';
 import { confetti, fireworks, sfx, buzz, springAnim, typeColors, flip, reduced, vt } from './fx.js';
-import { openAdd, openTaskEditor, openDayType, openTempted, openWorkoutPicker, openBilan, changed, navigate } from './sheets.js';
+import { openAdd, openTaskEditor, openDayType, openTempted, openWorkoutPicker, openBilan, openGapFiller, changed, navigate } from './sheets.js';
 import { openFocus, openWorkout } from './timer.js';
 
 let ticker = null;
@@ -101,6 +101,15 @@ export function renderToday(root, ctx) {
       p.newBadges.forEach((b, i) => setTimeout(() => celebrate({ title: b.name, text: b.desc, type: b.t, ic: b.icon }), 900 + i * 400));
       if (p.levelAfter > p.levelBefore) setTimeout(() => celebrate({ title: `Niveau ${p.levelAfter}`, text: `Tu deviens ${levelTitle(p.levelAfter)}. Continue comme ça.`, type: 'morning', ic: 'star' }), 1100);
     } else { gauge.el.classList.remove('complete'); }
+    if (res.done && res.adapt) {
+      const a = res.adapt;
+      const msg = a.shifted ? `Tu as gagné ${a.freed} min : la suite est avancée` : `Tu as ${a.freed} min d'avance`;
+      setTimeout(() => {
+        changed();
+        toast(msg, { icon: 'bolt', type: 'morning', ms: 6500, action: a.shifted ? 'Annuler' : (a.gap ? 'Idées' : undefined), onAction: a.shifted ? () => { undoAdapt(); changed(); } : (a.gap ? () => openGapFiller(date, a.gap.start, a.gap.len) : undefined), action2: a.shifted && a.gap ? 'Idées' : undefined, onAction2: a.shifted && a.gap ? () => openGapFiller(date, a.gap.start, a.gap.len) : undefined });
+        if (a.gap && a.gap.len >= 20 && !document.querySelector('.sheet')) setTimeout(() => { if (!document.querySelector('.sheet')) openGapFiller(date, a.gap.start, a.gap.len); }, 900);
+      }, 700);
+    }
     lvlChip.lastChild.textContent = `Niv. ${levelOf(S().xp)}`; flameChip.lastChild.textContent = String(streakOverall());
     flameChip.firstChild.style.color = streakOverall() ? 'var(--c-sport)' : 'var(--ink-3)';
     update(() => { }, { silent: true });

@@ -173,6 +173,7 @@ export function toggleTask(date, id, force) {
     res = { t, done: val, dayComplete: val && d.tasks.every(x => x.done) };
     if (res.dayComplete && !d.bonus) { d.bonus = true; st.xp += 50; }
   });
+  if (res && res.done && date === today()) res.adapt = adaptEarly(date, id);
   return res;
 }
 export function toggleSub(date, id, idx) {
@@ -217,6 +218,7 @@ const TYPE_WORDS = [
   ['walk', /\b(marche|marcher|balade|promenade|sortie|prendre l'air|prendre l'air|dehors)\b/],
   ['tidy', /\b(ranger|rangement|ménage|nettoyer|vaisselle|lessive|linge|courses?|poubelles?|trier mes affaires)\b/],
   ['chill', /\b(film|série|serie|jeu|jouer|jeux|détente|détendre|lire|lecture|musique|netflix)\b/],
+  ['busy', /\b(rdv|rendez-vous|rendez vous|dentiste|médecin|docteur|kiné|coiffeur|réunion|entretien|permanence|rencontre|je vois|anniversaire|mariage|soirée chez|chez mes|famille|resto|restaurant|bar|cinéma|concert)\b/],
   ['travel', /\b(train|voyage|gare|billet|trajet|valise|valises|interrail|tgv|spotting|spotter)\b/],
   ['meal', /\b(manger|repas|déjeuner|dejeuner|dîner|diner|petit[- ]déj|cuisiner|cuisine|goûter|gouter)\b/],
   ['night', /\b(dormir|sieste|méditer|méditation|coucher|relaxation|respirer)\b/],
@@ -233,13 +235,13 @@ export function parseTaskText(raw) {
     const h = NUM_WORDS[m[1]] || +m[1]; out.dur = h * 60 + (m[2] ? +m[2] : 0);
     if (!/[a-z]h\d/.test(m[0]) || true) text = text.replace(m[0], ' ');
     // "à 15h" est une heure, pas une durée : on le vérifie ci-dessous
-    if (/\bà\s*$/.test(text.slice(0, m.index + 1))) { out.exact = h * 60 + (m[2] ? +m[2] : 0); out.dur = null; }
+    if (/(?:^|\s)(?:à|vers)\s*$/.test(text.slice(0, m.index + 1))) { out.exact = h * 60 + (m[2] ? +m[2] : 0); out.dur = null; }
   }
   if (out.dur == null && (m = text.match(/(\d+)\s?(?:minutes?|min)\b/))) { out.dur = +m[1]; text = text.replace(m[0], ' '); }
   if (out.dur == null && /demi[- ]heure/.test(text)) { out.dur = 30; text = text.replace(/une?\s+demi[- ]heure|demi[- ]heure/, ' '); }
   if (out.dur == null && /quart d'heure/.test(text)) { out.dur = 15; text = text.replace(/un quart d'heure|quart d'heure/, ' '); }
   // heure précise : "à 15h", "à 15h30", "à 9:30"
-  if (out.exact == null && (m = text.match(/\b(?:à|vers)\s*(\d{1,2})\s?(?:h|:)\s?(\d{2})?/))) { out.exact = +m[1] * 60 + (m[2] ? +m[2] : 0); text = text.replace(m[0], ' '); }
+  if (out.exact == null && (m = text.match(/(?:^|\s)(?:à|vers)\s*(\d{1,2})\s?(?:h|:)\s?(\d{2})?/))) { out.exact = +m[1] * 60 + (m[2] ? +m[2] : 0); text = text.replace(m[0], ' '); }
   // jour
   if (/\bdemain\b/.test(text)) { out.day = 1; text = text.replace(/\bdemain\b/, ' '); }
   else if (/\baprès[- ]demain\b/.test(text)) { out.day = 2; text = text.replace(/\baprès[- ]demain\b/, ' '); }
@@ -471,4 +473,103 @@ export function ensureAdvent() {
 export function adventResyncEve(date) {
   const eveDate = addDays(date, -1);
   update(st => { const d = st.days[eveDate]; if (d && daysBetween(today(), eveDate) >= 0) { syncCreate(d.tasks, eveDate); d.tasks.sort((a, b) => a.start - b.start); } }, { silent: true });
+}
+
+// ---------- Agenda en temps réel ----------
+const r5 = m => Math.ceil(m / 5) * 5;
+const isAnchor = t => t.done || t.passive || t.fixed || t.net || t.tag === 'advent' || t.tag === 'advent-create' || ['meal', 'night', 'travel', 'chill', 'busy'].includes(t.type);
+let lastAdapt = null;
+// Tâche finie avant l'heure : on avance la suite jusqu'au prochain repère (repas, film, soirée, rendez-vous)
+export function adaptEarly(date, id) {
+  const d = S().days[date]; if (!d) return null;
+  const t = d.tasks.find(x => x.id === id); if (!t) return null;
+  const n = nowMin(), end = t.start + t.dur;
+  if (n >= end - 5) return null;
+  const cursor0 = t.start > n ? t.start : r5(n);
+  const freed = end - cursor0; if (freed < 10) return null;
+  const snap = []; let cursor = cursor0, shifted = 0, gapEnd = null;
+  update(st => {
+    const dd = st.days[date];
+    const later = dd.tasks.filter(x => x.id !== id && x.start >= end - 1).sort((a, b) => a.start - b.start);
+    for (const x of later) {
+      if (x.done) continue;
+      if (isAnchor(x)) { gapEnd = x.start; break; }
+      if (x.start > cursor) { snap.push({ id: x.id, start: x.start }); x.start = cursor; shifted++; }
+      cursor = x.start + x.dur;
+    }
+    dd.tasks.sort((a, b) => a.start - b.start);
+  }, { silent: true });
+  const gap = gapEnd != null ? gapEnd - cursor : 0;
+  lastAdapt = { date, snap };
+  return { freed, shifted, gap: gap >= 10 ? { start: cursor, len: gap } : null, saved: freed - (gap >= 10 ? gap : 0) };
+}
+export function undoAdapt() {
+  if (!lastAdapt) return; const { date, snap } = lastAdapt; lastAdapt = null;
+  update(st => { const d = st.days[date]; if (!d) return; for (const s of snap) { const x = d.tasks.find(y => y.id === s.id); if (x) x.start = s.start; } d.tasks.sort((a, b) => a.start - b.start); }, { silent: true });
+}
+// Idées pour remplir un temps libre de len minutes
+export const FILLERS = [
+  { title: 'Étirements', type: 'sport', dur: 10 }, { title: 'Appeler un proche', type: 'social', dur: 15 }, { title: 'Ranger le bureau', type: 'tidy', dur: 15 },
+  { title: 'Trier 20 photos de voyage', type: 'edit', dur: 20 }, { title: 'Marche dehors', type: 'walk', dur: 20 }, { title: 'Une idée de vidéo à noter', type: 'project', dur: 10 },
+  { title: '25 minutes sur le projet en cours', type: 'project', dur: 25 }, { title: 'Gainage + abdos', type: 'sport', dur: 20 }, { title: 'Lire 20 minutes', type: 'chill', dur: 20 },
+  { title: 'Vocabulaire d\'anglais', type: 'project', dur: 15 }, { title: 'Préparer les posts de demain', type: 'social', dur: 20 }, { title: 'Faire la lessive', type: 'tidy', dur: 15 },
+];
+export function fillerIdeas(len, n = 4) {
+  const ok = FILLERS.filter(f => f.dur <= len); const out = []; const pool = [...ok];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return out;
+}
+// Temps libre à partir de maintenant jusqu'au prochain repère
+export function freeNow(date = today()) {
+  const d = S().days[date]; if (!d) return null; const n = r5(nowMin());
+  const cur = d.tasks.find(x => !x.done && x.start <= n && x.start + x.dur > n); if (cur) return { busyWith: cur.title, until: cur.start + cur.dur };
+  const next = d.tasks.filter(x => !x.done && x.start > n).sort((a, b) => a.start - b.start)[0];
+  return { start: n, len: next ? next.start - n : 0, next: next ? next.title : null };
+}
+// Rendez-vous à heure fixe : replace les tâches en conflit
+export function addFixedEvent(date, ev) {
+  getDay(date); let t; const moved = [];
+  update(st => {
+    const d = st.days[date]; if (!d) return;
+    const s0 = ev.start, e0 = ev.start + ev.dur;
+    t = mk(ev.title, ev.type || 'busy', s0, ev.dur, { kind: 'manual', fixed: true, imp: true, note: ev.note || '', passive: ev.type === 'travel' });
+    const hit = d.tasks.filter(x => !x.done && !x.fixed && !x.passive && x.type !== 'night' && x.start < e0 && x.start + x.dur > s0);
+    d.tasks = d.tasks.filter(x => !hit.includes(x)); d.tasks.push(t);
+    for (const o of hit) {
+      if (t.type === 'meal' && o.type === 'meal') { moved.push({ title: o.title, removed: true }); continue; }
+      let w0 = o.type === 'meal' ? H(11) + 30 : Math.max(H(6), S().settings.wake + 30), w1 = o.type === 'meal' ? H(21) + 30 : H(23);
+      if (o.net) w0 = Math.max(w0, H(12));
+      if (date === today()) w0 = Math.max(w0, r5(nowMin()));
+      const ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);
+      if (ns != null) { const from = o.start; o.start = ns; d.tasks.push(o); moved.push({ title: o.title, from, to: ns }); }
+      else if (o.imp) { d.tasks.push(o); moved.push({ title: o.title, conflict: true }); }
+      else moved.push({ title: o.title, dropped: true });
+    }
+    d.tasks.sort((a, b) => a.start - b.start);
+  });
+  return { task: t, moved };
+}
+// Décale le reste de la journée (« je rentre tard », « décale tout de 30 minutes »)
+export function shiftDay(date, minutes, from = nowMin()) {
+  let n = 0, dropped = 0;
+  update(st => {
+    const d = st.days[date]; if (!d) return;
+    for (let i = d.tasks.length - 1; i >= 0; i--) {
+      const x = d.tasks[i]; if (x.done || x.start < from || x.type === 'night' || x.fixed) continue;
+      const ns = x.start + minutes;
+      if (ns + x.dur > H(23) && !x.imp) { d.tasks.splice(i, 1); dropped++; continue; }
+      x.start = Math.max(0, ns); n++;
+    }
+    d.tasks.sort((a, b) => a.start - b.start);
+  });
+  return { n, dropped };
+}
+// « demain », « jeudi », « 2026-12-05 » → date ISO
+export function resolveDate(v) {
+  if (!v) return today(); const t = String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  if (/apres.?demain/.test(t)) return addDays(today(), 2); if (/demain/.test(t)) return addDays(today(), 1); if (/aujourd|ce soir|ce matin/.test(t)) return today();
+  const names = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const i = names.findIndex(n => t.includes(n)); if (i >= 0) { for (let k = 1; k <= 7; k++) { const d = addDays(today(), k); if (dow(d) === i) return d; } }
+  return today();
 }

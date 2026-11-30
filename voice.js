@@ -4,9 +4,9 @@ import { S, update } from './store.js';
 import { h, openSheet, toast } from './ui.js';
 import { icon } from './art.js';
 import { springAnim, buzz, reduced } from './fx.js';
-import { getDay, toggleTask, addTask, updateTask, parseTaskText, suggestSlots, setDayType, streakOverall, streakNet, streakYoutube, checkProgress, dayStats } from './engine.js';
-import { today, nowMin, fmt, parseHM, longDate, daysBetween, uid, fmtDur, cap } from './util.js';
-import { TYPES, DAY_TYPES, NETWORKS } from './data.js';
+import { getDay, deleteTask, toggleTask, addTask, updateTask, parseTaskText, suggestSlots, setDayType, streakOverall, streakNet, streakYoutube, checkProgress, dayStats , addFixedEvent, shiftDay, resolveDate, freeNow, fillerIdeas, adventN } from './engine.js';
+import { addDays, today, nowMin, fmt, parseHM, longDate, daysBetween, uid, fmtDur, cap } from './util.js';
+import { TYPES, DAY_TYPES, NETWORKS, DEFAULT_DUR } from './data.js';
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = !!SR; export const canSpeak = 'speechSynthesis' in window;
@@ -80,6 +80,10 @@ function findTask(query, date = today()) {
   const open = c.filter(t => !t.done); if (open.length === 1) return { task: open[0], date };
   return { error: 'plusieurs tâches correspondent', options: c.map(t => t.title) };
 }
+function upcoming() {
+  const out = []; for (let i = 1; i <= 7; i++) { const dt = addDays(today(), i); const d = S().days[dt]; if (!d) continue; const ev = d.tasks.filter(t => t.fixed || t.type === 'busy' || t.type === 'travel').map(t => `${fmt(t.start)}-${fmt(t.start + t.dur)} ${t.title}`); if (ev.length || d.type !== 'free') out.push(`${dt} (${DAY_TYPES[d.type]?.label}) : ${ev.join(', ') || 'rien de fixe'}`); }
+  return out.length ? `Agenda des jours suivants : ${out.join(' ; ')}.` : 'Rien de fixe les jours suivants.';
+}
 function planSummary() {
   const d = getDay(today()); if (!d) return 'aucun programme';
   return d.tasks.map(t => `${fmt(t.start)}-${fmt(t.start + t.dur)} ${t.title}${t.done ? ' (fait)' : ''}`).join(' ; ');
@@ -91,9 +95,9 @@ function currentTask() {
 export function buildContext() {
   const s = S(); const d = getDay(today()); const st = dayStats(d); const c = currentTask();
   const last = s.videos.filter(v => v.publishedAt).sort((a, b) => b.publishedAt - a.publishedAt)[0]; const lp = last ? daysBetween(new Date(last.publishedAt).toISOString().slice(0, 10), today()) : (s.lastPublished ? daysBetween(s.lastPublished, today()) : null);
-  return `Nous sommes le ${longDate(today())}, il est ${fmt(nowMin())}. Type de journée : ${DAY_TYPES[d?.type]?.label}. Avancement : ${st.done}/${st.total} tâches. Programme du jour : ${planSummary()}. Tâche en cours : ${c?.cur?.title || 'aucune'}. Prochaine : ${c?.next ? fmt(c.next.start) + ' ' + c.next.title : 'aucune'}. En retard : ${c?.late?.map(t => t.title).join(', ') || 'rien'}. Série de jours : ${streakOverall()}. Série TikTok : ${streakNet('tiktok')}. Série Instagram : ${streakNet('insta')}. Dernière vidéo YouTube publiée il y a ${lp == null ? 'un temps inconnu' : lp + ' jours'}. Niveau XP : ${s.xp}.`;
+  return `Nous sommes le ${longDate(today())} (date ISO ${today()}), il est ${fmt(nowMin())}. ${upcoming()} Type de journée : ${DAY_TYPES[d?.type]?.label}. Avancement : ${st.done}/${st.total} tâches. Programme du jour : ${planSummary()}. Tâche en cours : ${c?.cur?.title || 'aucune'}. Prochaine : ${c?.next ? fmt(c.next.start) + ' ' + c.next.title : 'aucune'}. En retard : ${c?.late?.map(t => t.title).join(', ') || 'rien'}. Série de jours : ${streakOverall()}. Série TikTok : ${streakNet('tiktok')}. Série Instagram : ${streakNet('insta')}. Dernière vidéo YouTube publiée il y a ${lp == null ? 'un temps inconnu' : lp + ' jours'}. Niveau XP : ${s.xp}.`;
 }
-const sysPrompt = () => `Tu es ${S().settings.assistantName || 'Lia'}, l'assistante vocale de l'appli « Ligne du jour » de ${S().name}, 22 ans, qui a une chaîne YouTube de trains et qui procrastine sur TikTok et Instagram. Tu es chaleureuse, directe, tu le tutoies, tu encourages sans être niaise, et tu le recadres gentiment s'il procrastine. Tes réponses sont courtes (une à trois phrases), en français, sans markdown, sans listes ni emojis, car elles sont lues à voix haute. Tu peux agir dans l'appli avec les outils : cocher une tâche, en ajouter, la déplacer, lancer un minuteur, changer le type de journée, noter une idée. Quand tu agis, confirme en une phrase. Tu ne parles pas de ton fonctionnement interne. Contexte actuel : ${buildContext()}`;
+const sysPrompt = () => `Tu es ${S().settings.assistantName || 'Lia'}, l'assistante vocale de l'appli « Ligne du jour » de ${S().name}, 22 ans, qui a une chaîne YouTube de trains et qui procrastine sur TikTok et Instagram. Tu es chaleureuse, directe, tu le tutoies, tu encourages sans être niaise, et tu le recadres gentiment s'il procrastine. Tes réponses sont courtes (une à trois phrases), en français, sans markdown, sans listes ni emojis, car elles sont lues à voix haute. Tu es aussi sa secrétaire : quand il mentionne une occupation (rendez-vous, sortie, cours, famille, voyage, mission, soirée, anniversaire, quelqu'un à voir…), tu la comprends et tu l'inscris dans l'agenda avec ajouter_evenement, puis tu dis ce qui a été déplacé. S'il manque l'heure ou le jour, demande-le en une courte question au lieu de deviner. Quand il dit qu'il a fini quelque chose en avance, coche-la : l'agenda avance tout seul, puis propose-lui une occupation pour le temps gagné. S'il dit qu'il n'a rien à faire, utilise temps_libre. Pour « je rentre tard » ou « décale tout », utilise decaler_journee. Tu peux agir dans l'appli avec les outils : cocher une tâche, en ajouter, la déplacer, ajouter un événement à heure fixe, supprimer une tâche, décaler la journée, lancer un minuteur, changer le type de journée, noter une idée. Quand tu agis, confirme en une phrase. Tu ne parles pas de ton fonctionnement interne. Contexte actuel : ${buildContext()}`;
 
 const TOOLS = [{
   functionDeclarations: [
@@ -102,6 +106,10 @@ const TOOLS = [{
     { name: 'deplacer_tache', description: 'Déplace une tâche du jour à une heure précise (HH:MM).', parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, heure: { type: 'STRING' } }, required: ['titre', 'heure'] } },
     { name: 'lancer_minuteur', description: 'Lance un minuteur : concentration (25 min), deux_minutes, ou seance_sport.', parameters: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['concentration', 'deux_minutes', 'seance_sport'] } }, required: ['type'] } },
     { name: 'changer_type_journee', description: 'Change le type de journée. Pour voyage, donne départ et arrivée du train (HH:MM).', parameters: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['libre', 'occupee', 'voyage'] }, depart: { type: 'STRING' }, arrivee: { type: 'STRING' } }, required: ['type'] } },
+    { name: 'ajouter_evenement', description: "Ajoute à l'agenda une occupation à date et heure précises (rendez-vous, sortie, cours, voyage, visite…). Les tâches qui se chevauchent sont replacées automatiquement.", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, date: { type: 'STRING', description: "YYYY-MM-DD, ou 'demain', 'jeudi'…" }, debut: { type: 'STRING', description: 'HH:MM' }, fin: { type: 'STRING', description: 'HH:MM (optionnel)' }, duree_min: { type: 'NUMBER', description: 'si pas de fin' }, type: { type: 'STRING', enum: ['rdv', 'repas', 'sport', 'sortie', 'voyage', 'projet', 'detente'], description: 'rdv par défaut' } }, required: ['titre', 'debut'] } },
+    { name: 'supprimer_tache', description: "Supprime une tâche de l'agenda (aujourd'hui par défaut).", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, date: { type: 'STRING' } }, required: ['titre'] } },
+    { name: 'decaler_journee', description: "Décale vers plus tard le reste de la journée d'un nombre de minutes (négatif pour avancer n'est pas permis).", parameters: { type: 'OBJECT', properties: { minutes: { type: 'NUMBER' } }, required: ['minutes'] } },
+    { name: 'temps_libre', description: "Donne le temps libre actuel et quelques idées pour l'occuper.", parameters: { type: 'OBJECT', properties: {} } },
     { name: 'noter_idee', description: "Ajoute une idée de contenu à la banque d'idées.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING' }, reseau: { type: 'STRING', enum: ['youtube', 'tiktok', 'insta'] } }, required: ['texte'] } },
   ],
 }];
@@ -114,7 +122,7 @@ function runTool(name, a) {
     if (name === 'cocher_tache') {
       const r = findTask(a.titre); if (r.error) return r;
       const res = toggleTask(r.date, r.task.id, a.fait === false ? false : true); checkProgress(); refresh();
-      return { ok: true, tache: r.task.title, fait: res ? res.done : r.task.done };
+      const ad = res && res.adapt; return { ok: true, tache: r.task.title, fait: res ? res.done : r.task.done, ...(ad ? { minutes_gagnees: ad.freed, taches_avancees: ad.shifted, temps_libre_apres_min: ad.gap ? ad.gap.len : 0 } : {}) };
     }
     if (name === 'ajouter_tache') return addFromText(a.texte);
     if (name === 'deplacer_tache') {
@@ -132,9 +140,44 @@ function runTool(name, a) {
       else setDayType(today(), type, null);
       refresh(); return { ok: true, type: a.type };
     }
+    if (name === 'ajouter_evenement') {
+      const date = resolveDate(a.date); const start = parseHM(a.debut); const end = a.fin ? parseHM(a.fin) : start + Math.round(a.duree_min || 60);
+      if (end <= start) return { error: "la fin doit être après le début" };
+      const type = { rdv: 'busy', repas: 'meal', sport: 'sport', sortie: 'walk', voyage: 'travel', projet: 'project', detente: 'chill' }[a.type] || 'busy';
+      const r = addFixedEvent(date, { title: cap(String(a.titre)), type, start, dur: end - start }); refresh();
+      return { ok: true, evenement: r.task.title, jour: date === today() ? "aujourd'hui" : longDate(date), de: fmt(start), a: fmt(end), deplacees: r.moved.filter(m => m.to != null).map(m => `${m.title} ${fmt(m.from)}→${fmt(m.to)}`), supprimees: r.moved.filter(m => m.dropped || m.removed).map(m => m.title), conflits: r.moved.filter(m => m.conflict).map(m => m.title) };
+    }
+    if (name === 'supprimer_tache') {
+      const r = findTask(a.titre, resolveDate(a.date)); if (r.error) return r; deleteTask(r.date, r.task.id); refresh(); return { ok: true, supprimee: r.task.title };
+    }
+    if (name === 'decaler_journee') { const mn = Math.max(5, Math.min(240, Math.round(a.minutes || 0))); const r = shiftDay(today(), mn); refresh(); return { ok: true, decalees: r.n, retirees: r.dropped, minutes: mn }; }
+    if (name === 'temps_libre') {
+      const f = freeNow(); if (!f) return { error: 'pas de programme' }; if (f.busyWith) return { occupe_avec: f.busyWith, jusqu_a: fmt(f.until) };
+      return { libre_pendant_min: f.len, jusqu_a_la_tache: f.next, idees: fillerIdeas(Math.max(10, f.len), 4).map(i => `${i.title} (${i.dur} min)`) };
+    }
     if (name === 'noter_idee') { update(st => { st.ideas.unshift({ id: uid(), net: a.reseau || 'youtube', text: a.texte, at: Date.now() }); }); refresh(); return { ok: true }; }
   } catch (e) { return { error: String(e.message || e) }; }
   return { error: 'outil inconnu' };
+}
+function localEvent(text, t) {
+  if (!/(rdv|rendez|dentiste|medecin|docteur|kine|coiffeur|je vois|j ai (un|une|mon|ma)|je vais|reunion|entretien|soiree|anniversaire|restaurant|resto|cinema|concert|famille|mission|cours)/.test(t)) return null;
+  const raw = text.toLowerCase().replace(/[’]/g, "'");
+  let start = null, end = null, m;
+  if ((m = raw.match(/(?:de|entre)\s*(\d{1,2})\s?(?:h|:)\s?(\d{2})?\s*(?:à|a|jusqu'à|jusqu'a|et)\s*(\d{1,2})\s?(?:h|:)?\s?(\d{2})?/))) { start = +m[1] * 60 + (+m[2] || 0); end = +m[3] * 60 + (+m[4] || 0); }
+  const p = parseTaskText(raw.replace(/(?:de|entre)\s*\d{1,2}\s?(?:h|:)\s?(?:\d{2})?\s*(?:à|a|jusqu'à|jusqu'a|et)\s*\d{1,2}\s?(?:h|:)?\s?(?:\d{2})?/, ' '));
+  if (start == null && p.exact != null) start = p.exact;
+  if (start == null) return 'À quelle heure ? Dis-moi par exemple « demain à 15 heures ».';
+  if (end == null) end = start + (p.dur && p.dur !== DEFAULT_DUR[p.type] ? p.dur : 60);
+  if (end <= start) end = start + 60;
+  const date = p.day != null ? addDays(today(), p.day) : p.dow != null ? resolveDate(['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][p.dow]) : today();
+  let title = (p.title || text).toLowerCase().replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 3; i++) title = title.replace(/^(à|a|j'ai|je vais|je vois|il y a|j'ai prévu|ce soir|demain)\s+/i, '');
+  title = title.replace(/^(un |une |mon |ma )?(rendez-vous|rdv)\s*(chez|avec|à|pour)?\s*(le |la |l'|un |une )?/i, m => 'rdv ').replace(/^rdv\s*$/, 'rendez-vous').replace(/^rdv /, 'Rdv ');
+  title = cap(title);
+  const r = runTool('ajouter_evenement', { titre: title, date, debut: fmt(start), fin: fmt(end), type: /repas|resto|restaurant|dejeuner|diner/.test(t) ? 'repas' : 'rdv' });
+  if (r.error) return r.error;
+  const mv = r.deplacees.length ? ` J'ai déplacé : ${r.deplacees.join(', ')}.` : '';
+  return `Noté : ${r.evenement}, ${r.jour} de ${r.de} à ${r.a}.${mv}`;
 }
 function addFromText(text) {
   const p = parseTaskText(text); const slots = suggestSlots(p);
@@ -182,6 +225,11 @@ function local(text) {
     return 'Plus rien au programme. Tu peux dire « j\'ai envie de » suivi d\'une tâche.';
   }
   let m;
+  // secrétaire : rendez-vous / occupations à heure fixe
+  const ev = localEvent(text, t); if (ev) return ev;
+  if (/rien a faire|je m ennuie|j ai du temps|temps libre/.test(t)) { const r = runTool('temps_libre', {}); if (r.error) return 'Je ne vois pas ton programme.'; if (r.occupe_avec) return `Tu as encore ${r.occupe_avec} jusqu'à ${r.jusqu_a}.`; return `Tu as ${r.libre_pendant_min} minutes libres. Idées : ${r.idees.slice(0, 3).join(', ')}.`; }
+  if ((m = t.match(/(?:decale|retarde|pousse).*?(\d+)\s*(?:min|minutes)/)) || (m = t.match(/rentre.*?(\d+)\s*(?:min|minutes)/))) { const r = runTool('decaler_journee', { minutes: +m[1] }); return `C'est décalé de ${r.minutes} minutes.`; }
+  if ((m = t.match(/^(?:supprime|enleve|retire|annule)\s+(.+)/))) { const r = runTool('supprimer_tache', { titre: m[1] }); return r.error ? (r.options ? `Laquelle ? ${r.options.join(', ')}.` : 'Je ne trouve pas cette tâche.') : `Supprimé : ${r.supprimee}.`; }
   if ((m = t.match(/^(?:coche|valide|c est fait|j ai fini|j ai fait|termine)\s+(.+)/))) { const r = findTask(m[1]); if (r.error) return r.options ? `Laquelle ? ${r.options.join(', ')}.` : 'Je ne trouve pas cette tâche.'; toggleTask(r.date, r.task.id, true); checkProgress(); refresh(); return `Validé : ${r.task.title}. Bravo.`; }
   if (/journee (libre|occupee|voyage)/.test(t)) { const k = t.match(/journee (libre|occupee|voyage)/)[1]; if (k === 'voyage') return 'Pour un voyage, donne-moi l\'heure de départ et d\'arrivée du train dans l\'écran « type de journée ».'; setDayType(today(), k === 'libre' ? 'free' : 'busy', null); refresh(); return `C'est noté : journée ${k}.`; }
   if (/minuteur|concentration|focus/.test(t)) { hooks.close(); setTimeout(() => hooks.openTimer('focus'), 350); return 'Je lance 25 minutes de concentration.'; }

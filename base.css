@@ -14,7 +14,7 @@
   /* Couleurs principales par type de tâche (le reste en est dérivé) */
   --c-morning:#FFC21A; --c-meal:#43C85B; --c-sport:#FF6B5B; --c-edit:#8B5CF6;
   --c-social:#FF4FA3;  --c-project:#2F7BFF; --c-walk:#10C2A6; --c-tidy:#FF9029;
-  --c-chill:#5B5FE6;   --c-night:#6DBBF0;  --c-travel:#18B8E8;
+  --c-chill:#5B5FE6;   --c-night:#6DBBF0;  --c-travel:#18B8E8;  --c-busy:#7A8BA8;
 
   /* Rayons / espacements */
   --r-xl:30px; --r-lg:24px; --r-md:18px; --r-sm:12px;
@@ -43,7 +43,7 @@
 [data-t=social]{--c:var(--c-social)}   [data-t=project]{--c:var(--c-project)}
 [data-t=walk]{--c:var(--c-walk)}       [data-t=tidy]{--c:var(--c-tidy)}
 [data-t=chill]{--c:var(--c-chill)}     [data-t=night]{--c:var(--c-night)}
-[data-t=travel]{--c:var(--c-travel)}
+[data-t=travel]{--c:var(--c-travel)} [data-t=busy]{--c:var(--c-busy)}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{color-scheme:light;background:var(--bg);scroll-behavior:smooth;-webkit-text-size-adjust:100%}

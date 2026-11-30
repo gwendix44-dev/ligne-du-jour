@@ -11,9 +11,10 @@ export const TYPES = {
   chill: { label: 'Film & détente', short: 'Détente', color: '#5B5FE6' },
   night: { label: 'Soirée & coucher', short: 'Soirée', color: '#6DBBF0' },
   travel: { label: 'Voyage & train', short: 'Voyage', color: '#18B8E8' },
+  busy: { label: 'Rendez-vous & occupé', short: 'Rdv', color: '#7A8BA8' },
 };
 export const TYPE_KEYS = Object.keys(TYPES);
-export const DEFAULT_DUR = { morning: 20, meal: 45, sport: 30, edit: 90, social: 15, project: 45, walk: 30, tidy: 20, chill: 60, night: 30, travel: 60 };
+export const DEFAULT_DUR = { morning: 20, meal: 45, sport: 30, edit: 90, social: 15, project: 45, walk: 30, tidy: 20, chill: 60, night: 30, travel: 60, busy: 60 };
 export const DAY_TYPES = {
   free: { label: 'Journée libre', desc: 'Programme complet : routine, sport, montage, sortie', icon: 'sun', t: 'morning' },
   busy: { label: 'Journée occupée', desc: "Seulement l'essentiel : repas, mini-routine, coucher", icon: 'bolt', t: 'tidy' },
