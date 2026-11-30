@@ -271,50 +271,69 @@ export async function respond(text) {
 }
 
 // ---------- Interface ----------
-export function openAssistant({ autoListen = true } = {}) {
+export const resetChat = () => { history = []; };
+export function openAssistant({ autoListen = true, mode } = {}) {
+  mode = mode || S().settings.assistMode || 'voice';
+  const voiceMode = mode === 'voice';
+  if (voiceMode) resetChat();
   const name = S().settings.assistantName || 'Lia';
-  let recog = null, state = 'idle', raf = 0, running = true;
+  let recog = null, state = 'idle', raf = 0, running = true, hands = voiceMode, quiet = 0, chatVoice = false;
   const layers = [0, 1, 2].map(i => h('i', { class: 'blob b' + i }));
-  const orb = h('div', { class: 'ass-orb', 'data-state': 'idle' }, ...layers, h('span', { class: 'core', html: icon('mic') }));
-  const status = h('div', { class: 'ass-status' }, 'Appuie sur le micro');
+  const orb = h('div', { class: 'ass-orb', 'data-state': 'idle', role: voiceMode ? 'button' : null, tabindex: voiceMode ? '0' : null, 'aria-label': voiceMode ? 'Parler ou mettre en pause' : null }, ...layers, h('span', { class: 'core', html: icon('mic') }));
+  const status = h('div', { class: 'ass-status' }, voiceMode ? 'Touche l\'orbe' : 'Appuie sur le micro');
   const live = h('div', { class: 'ass-live' });
   const log = h('div', { class: 'ass-log', 'aria-live': 'polite' });
   const input = h('input', { class: 'input', placeholder: 'Écris ou dicte ta demande…', 'aria-label': 'Message', enterkeyhint: 'send' });
   const micBtn = h('button', { class: 'ass-mic', 'aria-label': 'Parler', html: icon('mic') });
   const sendBtn = h('button', { class: 'iconbtn', 'aria-label': 'Envoyer', html: icon('send') });
-  const mute = h('button', { class: 'iconbtn', 'aria-label': 'Couper la voix', html: icon('speaker'), 'aria-pressed': String(!!S().settings.muted) });
+  const mute = h('button', { class: 'iconbtn', 'aria-label': 'Activer la voix', html: icon('speaker'), 'aria-pressed': 'false' });
+  const sw = h('div', { class: 'ass-switch' },
+    h('button', { class: 'chip' + (voiceMode ? ' on' : ''), 'aria-pressed': String(voiceMode), onclick: () => switchTo('voice') }, 'Voix'),
+    h('button', { class: 'chip' + (!voiceMode ? ' on' : ''), 'aria-pressed': String(!voiceMode), onclick: () => switchTo('chat') }, 'Chat'));
+  function switchTo(m) { if (m === mode) return; update(st => { st.settings.assistMode = m; }, { silent: true }); sheet.close(); setTimeout(() => openAssistant({ mode: m, autoListen: true }), 320); }
 
   const sheet = openSheet({
-    title: name, cls: 'full ass-sheet', onClose: () => { running = false; cancelAnimationFrame(raf); stopSpeaking(); recog && recog.abort && recog.abort(); },
+    title: name, cls: voiceMode ? 'ass-sheet ass-voice' : 'full ass-sheet', onClose: () => { running = false; cancelAnimationFrame(raf); stopSpeaking(); recog && recog.abort && recog.abort(); },
     build: (inner, api) => {
       inner.classList.add('ass-inner');
-      const hd = api.el.querySelector('.head'); hd.insertBefore(mute, hd.lastChild);
+      const hd = api.el.querySelector('.head'); hd.insertBefore(sw, hd.lastChild); if (!voiceMode) hd.insertBefore(mute, hd.lastChild);
+      if (voiceMode) { inner.append(orb, status); return; }
       const chips = h('div', { class: 'ass-chips' }, ...['Que faire maintenant ?', 'Je suis tenté', 'Coche le petit-déj', 'J\'ai envie de gainage ce soir', 'Lance 25 minutes'].map(q => h('button', { class: 'chip', onclick: () => ask(q) }, q)));
       inner.append(orb, status, live, log, chips, h('div', { class: 'ass-bar' }, input, sendBtn, micBtn));
     },
   });
-  const setState = s => { state = s; orb.dataset.state = s; status.textContent = { idle: 'Appuie sur le micro', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[s]; micBtn.classList.toggle('on', s === 'listening'); };
+  const setState = s => { state = s; orb.dataset.state = s; status.textContent = { idle: voiceMode ? (hands ? 'Je t\'écoute dans un instant…' : 'Touche l\'orbe') : 'Appuie sur le micro', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[s]; micBtn.classList.toggle('on', s === 'listening'); };
   onSpeakState = sp => { if (!running) return; if (sp) setState('speaking'); else if (state === 'speaking') setState('idle'); };
   const add = (role, text, note) => { const b = h('div', { class: 'msg ' + role }, text, note ? h('small', {}, note) : null); log.append(b); springAnim(b, [{ opacity: 0, transform: 'translateY(14px) scale(.96)' }, { opacity: 1, transform: 'none' }], { kind: 'pop' }); log.scrollTop = log.scrollHeight; };
-  const prev = S().chat.slice(-4); prev.forEach(m => add(m.role, m.text));
-  if (!prev.length) add('bot', `Salut ${S().name}, je suis ${name}. Dis-moi ce que tu veux faire, ou demande-moi ce qu'il y a au programme.`);
+  if (!voiceMode) {
+    const prev = S().chat.slice(-4); prev.forEach(m => add(m.role, m.text));
+    if (!prev.length) add('bot', `Salut ${S().name}, je suis ${name}. Écris-moi ce que tu veux faire, ou demande-moi ce qu'il y a au programme.`);
+  }
 
   async function ask(text) {
-    text = (text || '').trim(); if (!text) return; input.value = ''; live.textContent = '';
-    stopSpeaking(); recog && recog.abort && recog.abort(); add('me', text); setState('thinking');
+    text = (text || '').trim(); if (!text) return; input.value = ''; live.textContent = ''; quiet = 0;
+    stopSpeaking(); recog && recog.abort && recog.abort();
+    if (voiceMode && /^(stop|arrete|arrête|ferme|c'est tout|c est tout|au revoir|termine)\b/i.test(text)) { sheet.close(); return; }
+    if (!voiceMode) add('me', text); setState('thinking');
     const r = await respond(text); if (!running) return;
+    if (voiceMode) { toast(r.text, { icon: 'bolt', ms: 2600 }); setState('idle'); await speak(r.text, { force: true }); if (running && hands) setTimeout(() => { if (running && hands && state === 'idle') listen(); }, 300); return; }
     add('bot', r.text, r.note); update(st => { st.chat.push({ role: 'me', text, at: Date.now() }, { role: 'bot', text: r.text, at: Date.now() }); st.chat = st.chat.slice(-30); }, { silent: true });
-    setState('idle'); speak(r.text);
+    setState('idle'); if (chatVoice) speak(r.text, { force: true });
   }
   function listen() {
-    if (!canListen) { toast('La reconnaissance vocale n\'est pas disponible ici. Écris ta demande.', { icon: 'info' }); input.focus(); return; }
+    if (!canListen) { toast('La reconnaissance vocale n\'est pas disponible ici. Passe en mode Chat.', { icon: 'info' }); if (!voiceMode) input.focus(); return; }
     if (state === 'listening') { recog && recog.stop(); return; }
     stopSpeaking(); buzz(15);
-    recog = listenOnce({ onStart: () => setState('listening'), onInterim: t => { live.textContent = t; }, onFinal: t => ask(t), onEnd: err => { if (state === 'listening') setState('idle'); if (err && err !== 'no-speech' && err !== 'aborted') { toast(err === 'not-allowed' ? 'Autorise le micro dans Chrome pour parler.' : 'Micro indisponible. Écris ta demande.', { icon: 'mic' }); } } });
+    recog = listenOnce({ onStart: () => setState('listening'), onInterim: t => { live.textContent = t; }, onFinal: t => ask(t), onEnd: err => {
+      if (state === 'listening') { setState('idle'); if (voiceMode && hands && running && (!err || err === 'no-speech')) { if (++quiet < 3) setTimeout(() => { if (running && hands && state === 'idle') listen(); }, 250); else { hands = false; quiet = 0; setState('idle'); } } }
+      if (err && err !== 'no-speech' && err !== 'aborted') { hands = false; toast(err === 'not-allowed' ? 'Autorise le micro dans Chrome pour parler.' : 'Micro indisponible. Passe en mode Chat.', { icon: 'mic' }); }
+    } });
   }
+  const orbTap = () => { if (state === 'listening' || state === 'speaking') { hands = false; stopSpeaking(); recog && recog.abort && recog.abort(); setState('idle'); } else { hands = true; quiet = 0; listen(); } };
+  if (voiceMode) { orb.onclick = orbTap; orb.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') orbTap(); }; }
   micBtn.onclick = listen; sendBtn.onclick = () => ask(input.value); input.onkeydown = e => { if (e.key === 'Enter') ask(input.value); };
-  mute.onclick = () => { update(st => { st.settings.muted = !st.settings.muted; }, { silent: true }); mute.setAttribute('aria-pressed', String(!!S().settings.muted)); mute.innerHTML = icon('speaker'); mute.style.opacity = S().settings.muted ? .4 : 1; if (S().settings.muted) stopSpeaking(); };
-  mute.style.opacity = S().settings.muted ? .4 : 1;
+  mute.style.opacity = .4;
+  mute.onclick = () => { chatVoice = !chatVoice; mute.setAttribute('aria-pressed', String(chatVoice)); mute.setAttribute('aria-label', chatVoice ? 'Couper la voix' : 'Activer la voix'); mute.style.opacity = chatVoice ? 1 : .4; if (!chatVoice) stopSpeaking(); };
 
   // animation de l'orbe : uniquement transform (échelle + rotation)
   let t0 = performance.now();
@@ -328,6 +347,6 @@ export function openAssistant({ autoListen = true } = {}) {
   };
   raf = requestAnimationFrame(frame);
   loadVoices();
-  if (autoListen && canListen) setTimeout(listen, 450);
+  if (voiceMode && autoListen && canListen) setTimeout(listen, 450);
   return sheet;
 }

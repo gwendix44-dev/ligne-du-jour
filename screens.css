@@ -221,8 +221,8 @@ output{font-weight:800;color:var(--ink-3)}
 .ass-orb .b0{background:var(--c-social)}.ass-orb .b1{background:var(--c-edit);animation-delay:-2s;animation-duration:9s}.ass-orb .b2{background:var(--c-night);animation-delay:-4s;animation-duration:6s}
 .ass-orb .core{position:relative;width:76px;height:76px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--c-edit);box-shadow:0 10px 24px -8px rgb(var(--shadow-ink)/.5)}
 .ass-orb .core svg{width:34px;height:34px}
-.ass-orb[data-state=listen] .blob{animation-duration:2.2s}.ass-orb[data-state=listen] .core{background:var(--c-sport);color:#fff;animation:pulse 1.2s infinite}
-.ass-orb[data-state=think] .blob{animation-duration:1.4s}.ass-orb[data-state=speak] .blob{animation-duration:3s;opacity:.8}
+.ass-orb[data-state^=listen] .blob{animation-duration:2.2s}.ass-orb[data-state^=listen] .core{background:var(--c-sport);color:#fff;animation:pulse 1.2s infinite}
+.ass-orb[data-state^=think] .blob{animation-duration:1.4s}.ass-orb[data-state^=speak] .blob{animation-duration:3s;opacity:.8}
 @keyframes blob{0%,100%{transform:rotate(0) scale(1)}33%{transform:rotate(120deg) scale(1.08)}66%{transform:rotate(240deg) scale(.94)}}
 @keyframes pulse{50%{transform:scale(1.1)}}
 .ass-status{font:600 16px var(--f-display);color:var(--ink-2);min-height:22px;text-align:center}
@@ -271,3 +271,9 @@ output{font-weight:800;color:var(--ink-3)}
 .stepper2{display:flex;align-items:center;gap:6px;background:var(--bg-2);border-radius:16px;padding:4px}
 .stepper2 button{width:38px;height:38px;border-radius:12px;background:var(--paper);font:600 20px var(--f-display);box-shadow:0 4px 8px -6px rgb(var(--shadow-ink)/.5)}
 .stepper2 b{min-width:66px;text-align:center;font:600 15px var(--f-display);display:block}
+
+.ass-switch{display:flex;gap:6px;margin-left:auto}
+.ass-switch .chip{height:34px;padding:0 14px;font-size:14px}
+.ass-switch .chip.on{background:var(--c-edit);color:#fff}
+.ass-voice .ass-orb{width:170px;height:170px;margin:6px 0 4px;cursor:pointer}
+body:has(.sheet.ass-voice) .veil{background:transparent!important;backdrop-filter:none!important;pointer-events:none}
