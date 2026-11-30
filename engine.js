@@ -48,44 +48,59 @@ export function generatePlan(date, type, travel) {
   const st = S().settings;
   const day = dow(date); const ed = epochDay(date);
   let W = st.wake;
-  if (type === 'travel' && travel) W = Math.min(W, travel.dep - 130);
-  W = Math.max(H(5), Math.min(W, H(13)));
+  if (type === 'travel' && travel) W = Math.min(W, travel.dep - 60);
+  W = Math.max(H(4), Math.min(W, H(13)));
+  const D = { douche: 20, bkf: 15, gouter: 10, diner: 30, prep: 5, sortie: 60, sport: 30, lunch: 45, ...(st.durations || {}) };
   const tasks = [];
   const add = t => { tasks.push(t); return t; };
   const free = type === 'free';
-
-  // ancres : lever, repas, soirée
-  add(mk('Lever & douche', 'morning', W, 30, { note: "Verre d'eau, douche, fenêtre ouverte", tag: 'wake' }));
-  add(mk('Petit-déjeuner sans téléphone', 'meal', W + 30, 30, { note: 'Pose le téléphone dans une autre pièce', tag: 'meal' }));
-  if (!free && type !== 'travel') add(mk('Mini-routine', 'morning', W + 60, 15, { note: "5 minutes d'étirements, un grand verre d'eau" }));
-
-  const lunchAt = Math.max(H(12) + 45, W + 150);
-  const dinnerAt = H(19) + 30;
   const trainBlock = type === 'travel' && travel ? [travel.dep, travel.arr] : null;
   const overlapsTrain = (s, d) => trainBlock && s < trainBlock[1] && s + d > trainBlock[0];
+  const dinnerAt = H(19) + 30;
+  const sportDay = free && st.sportDays.includes(day);
+  const sIdx = Math.max(0, st.sportDays.indexOf(day)) % 4;
+  let morningEnd = W;
 
+  // matin : lever, séance (jours de sport), douche, petit-déjeuner
   if (type === 'travel' && travel) {
-    const pre = Math.max(W + 60, travel.dep - 45);
-    if (travel.dep - 45 > W + 60) add(mk('Sac prêt + départ pour la gare', 'travel', travel.dep - 45, 30, { note: 'Billet, chargeur, batterie externe', tag: 'prep' }));
+    const prepAt = travel.dep - 60;
+    const roomy = prepAt - W >= D.douche + D.bkf + 5;
+    if (roomy) {
+      add(mk('Douche', 'morning', W, D.douche, { note: 'Réveil en douceur', tag: 'wake' }));
+      add(mk('Petit-déjeuner sans téléphone', 'meal', W + D.douche, D.bkf, { note: 'Pose le téléphone dans une autre pièce', tag: 'meal' }));
+      add(mk('Préparation et trajet vers la gare', 'travel', prepAt, 60, { note: 'Sac, billet, chargeur, batterie externe', tag: 'prep' }));
+    } else {
+      add(mk('Lever et douche express', 'morning', W, D.douche, { tag: 'wake' }));
+      add(mk('Préparation et trajet vers la gare', 'travel', W + D.douche, Math.max(15, 60 - D.douche), { note: 'Sac, billet, chargeur, batterie externe', tag: 'prep' }));
+    }
     const from = travel.from ? travel.from : 'Départ', to = travel.to ? travel.to : 'Arrivée';
     add(mk(`Train ${from} → ${to}`, 'travel', travel.dep, Math.max(15, travel.arr - travel.dep), { passive: true, tag: 'train', note: 'Départ à ' + hm(travel.dep) + ', arrivée à ' + hm(travel.arr) }));
     add(mk('Arrivée et installation', 'travel', travel.arr, 30, { note: 'Pose tes affaires, repère le quartier' }));
     if (travel.arr - travel.dep >= 120) add(mk('Trier les photos du trajet', 'edit', travel.dep + 30, 45, { passive: true, tag: 'sort', note: 'Dans le train, sans scroller' }));
-    if (!overlapsTrain(lunchAt, 45)) add(mk('Déjeuner', 'meal', lunchAt, 45, { tag: 'meal' }));
-    else add(mk('Repas dans le train', 'meal', Math.max(travel.dep + 20, H(12) + 30), 30, { passive: true, tag: 'meal', note: 'Prends de quoi manger avant de monter' }));
-    const dAt = overlapsTrain(dinnerAt, 30) ? travel.arr + 60 : dinnerAt;
-    add(mk('Dîner', 'meal', Math.min(dAt, H(21)), 30, { tag: 'meal' }));
+    morningEnd = W + 60;
   } else {
-    add(mk('Déjeuner', 'meal', lunchAt, 45, { tag: 'meal' }));
-    add(mk('Dîner', 'meal', dinnerAt, 30, { tag: 'meal' }));
+    let t0 = W;
+    if (sportDay) {
+      add(mk('Séance : ' + SPORT_TITLES[sIdx], 'sport', t0, D.sport, { note: 'Poids du corps, dans ta chambre', tag: 'sport', imp: true, workout: 'ABCD'[sIdx] }));
+      t0 += D.sport;
+    }
+    add(mk('Douche', 'morning', t0, D.douche, { note: sportDay ? 'Après la séance' : 'Réveil en douceur', tag: sportDay ? 'shower' : 'wake' }));
+    add(mk('Petit-déjeuner sans téléphone', 'meal', t0 + D.douche, D.bkf, { note: 'Pose le téléphone dans une autre pièce', tag: 'meal' }));
+    morningEnd = t0 + D.douche + D.bkf;
+    if (!free) add(mk('Mini-routine', 'morning', morningEnd, 15, { note: "5 minutes d'étirements, un grand verre d'eau" }));
   }
+  // repas : pas de déjeuner par défaut, un goûter à 16h, dîner
+  if (st.lunch) { const la = Math.max(H(12) + 45, morningEnd + 90); if (!overlapsTrain(la, D.lunch)) add(mk('Déjeuner', 'meal', la, D.lunch, { tag: 'meal' })); }
+  if (!overlapsTrain(H(16), D.gouter)) add(mk('Goûter', 'meal', H(16), D.gouter, { tag: 'meal', note: 'Une pause, pas devant un écran' }));
+  if (trainBlock) { const dAt = overlapsTrain(dinnerAt, D.diner) ? travel.arr + 60 : dinnerAt; add(mk('Dîner', 'meal', Math.min(dAt, H(21)), D.diner, { tag: 'meal' })); }
+  else add(mk('Dîner', 'meal', dinnerAt, D.diner, { tag: 'meal' }));
 
-  // soirée : rangement léger puis film
+  // soirée : préparer demain, tri léger, film
   if (free || type === 'busy') {
-    add(mk('Rangement de la chambre', 'tidy', H(20), 25, { note: 'Surfaces dégagées, linge trié' }));
-    add(mk('Préparer demain', 'tidy', H(20) + 25, 15, { note: 'Tenue, sac, liste des tâches' }));
+    if (st.tidy) add(mk('Rangement de la chambre', 'tidy', H(20), 25, { note: 'Surfaces dégagées, linge trié' }));
+    add(mk('Préparer demain', 'tidy', H(20) + (st.tidy ? 25 : 0), D.prep, { note: 'Tenue, sac, liste des tâches' }));
   }
-  if (free) add(mk('Trier les rushs (léger)', 'edit', H(20) + 40, 20, { note: 'Pas de montage lourd, juste du tri', tag: 'sort' }));
+  if (free) add(mk('Trier les rushs (léger)', 'edit', H(20) + (st.tidy ? 40 : 5), 20, { note: 'Pas de montage lourd, juste du tri', tag: 'sort' }));
   if (free || type === 'travel') add(mk('Film', 'chill', H(21), 120, { note: 'Écran, mais pas de réseaux sociaux' }));
   add(mk('Téléphone posé', 'night', H(23), 30, { note: 'Mode avion, brossage de dents, lecture', tag: 'phone' }));
   add(mk('Coucher', 'night', H(23) + 30, 30, { note: 'Lumières éteintes à minuit', tag: 'bed' }));
@@ -94,20 +109,14 @@ export function generatePlan(date, type, travel) {
   // bloc YouTube de la semaine (jours libres seulement)
   if (free) {
     const we = WEEK_EDIT[day]; let dur = we.dur;
-    const pref = Math.max(W + 60, H(10));
+    const pref = Math.max(morningEnd + 15, H(10));
     while (dur >= 30) {
-      const s = findSlot(tasks, dur, W + 30, H(18), pref);
+      const s = findSlot(tasks, dur, morningEnd, H(18), pref);
       if (s != null) { add(mk(we.title, 'edit', s, dur, { note: we.note, tag: dur >= 90 ? 'montage' : 'ytpub', imp: true, yt: day })); break; }
       dur -= 30;
     }
-    // sport planifié sur les jours choisis
-    if (st.sportDays.includes(day)) {
-      const idx = Math.max(0, st.sportDays.indexOf(day)) % 4;
-      const s = findSlot(tasks, 30, H(13) + 45, H(19), H(14) + 15);
-      if (s != null) add(mk('Séance : ' + SPORT_TITLES[idx], 'sport', s, 30, { note: 'Poids du corps, dans ta chambre', tag: 'sport', imp: true, workout: 'ABCD'[idx] }));
-    }
-    const w = findSlot(tasks, 30, H(14), H(19), H(15) + 15);
-    if (w != null) add(mk('Sortie à pied', 'walk', w, 30, { note: 'Sans écouteurs si possible, regarde autour de toi' }));
+    const w = findSlot(tasks, D.sortie, H(14), H(19), H(15) + 15);
+    if (w != null) add(mk('Sortie dans le centre', 'walk', w, D.sortie, { note: 'Facultatif. Sans écouteurs si possible, regarde autour de toi', opt: true }));
     const p = findSlot(tasks, 90, H(14), H(19), H(16) + 15);
     if (p != null) add(mk('Bloc projets', 'project', p, 90, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }));
   }
@@ -137,7 +146,7 @@ export function getDay(date, create = true) {
 }
 export const dayStats = d => {
   if (!d) return { total: 0, done: 0, pct: 0 };
-  const total = d.tasks.length, done = d.tasks.filter(t => t.done).length;
+  const rel = d.tasks.filter(t => !t.opt || t.done); const total = rel.length, done = rel.filter(t => t.done).length;
   return { total, done, pct: total ? done / total : 0 };
 };
 
@@ -170,7 +179,7 @@ export function toggleTask(date, id, force) {
     t.done = val; t.doneAt = val ? Date.now() : null;
     if (t.subs) t.subs.forEach(s => s.done = val);
     if (val) { t.xp = taskXp(t); st.xp += t.xp; } else { st.xp = Math.max(0, st.xp - (t.xp || 0)); t.xp = 0; }
-    res = { t, done: val, dayComplete: val && d.tasks.every(x => x.done) };
+    res = { t, done: val, dayComplete: val && d.tasks.filter(x => !x.opt).every(x => x.done) };
     if (res.dayComplete && !d.bonus) { d.bonus = true; st.xp += 50; }
   });
   if (res && res.done && date === today()) res.adapt = adaptEarly(date, id);
@@ -302,7 +311,7 @@ export function runCatchup() {
   const moved = [], dropped = [];
   if (yd) {
     const today_ = getDay(t);
-    for (const task of yd.tasks.filter(x => !x.done && x.kind !== 'catch')) {
+    for (const task of yd.tasks.filter(x => !x.done && x.kind !== 'catch' && !x.opt)) {
       const important = task.imp && !['tiktok', 'insta'].includes(task.tag) && task.yt !== 6;
       if (!important) { if (!['meal', 'wake', 'phone', 'bed'].includes(task.tag) && task.type !== 'meal' && !task.subs && task.tag !== 'tiktok') dropped.push({ title: task.title, type: task.type, dur: task.dur }); continue; }
       const sl = findSlot(today_.tasks, Math.min(task.dur, 120), Math.max(S().settings.wake, Math.ceil((nowMin() + 5) / 5) * 5), H(22), PREFER[task.type] ?? H(16), true);
@@ -335,7 +344,7 @@ export function streakNet(net) {
     const day = s.days[d];
     const tasks = (day ? day.tasks : []).filter(x => x.tag === net || (net === 'tiktok' && x.tag === 'tiktok'));
     const due = net === 'insta' ? epochDay(d) % 3 === 0 : true;
-    const okDay = day && tasks.length && tasks.every(x => x.done);
+    const okDay = day && tasks.length && tasks.filter(x => !x.opt).every(x => x.done);
     if (due && okDay) n++; else if (due && i === 0) continue; else if (due) break;
   }
   return n;
@@ -376,7 +385,7 @@ export function weekData(startDate) {
   for (let i = 0; i < 7; i++) {
     const date = addDays(startDate, i); const d = s.days[date];
     const byType = {}; let dn = 0, tt = 0;
-    if (d) for (const t of d.tasks) { tt++; if (t.done) { dn++; byType[t.type] = (byType[t.type] || 0) + t.dur; minutes[t.type] = (minutes[t.type] || 0) + t.dur; if (t.tag === 'sport') sport++; if (t.tag === 'montage' || (t.type === 'edit' && t.dur >= 60)) edit += t.dur; if (t.tag === 'tiktok') tiktok++; if (t.tag === 'insta') insta++; } }
+    if (d) for (const t of d.tasks) { if (t.opt && !t.done) continue; tt++; if (t.done) { dn++; byType[t.type] = (byType[t.type] || 0) + t.dur; minutes[t.type] = (minutes[t.type] || 0) + t.dur; if (t.tag === 'sport') sport++; if (t.tag === 'montage' || (t.type === 'edit' && t.dur >= 60)) edit += t.dur; if (t.tag === 'tiktok') tiktok++; if (t.tag === 'insta') insta++; } }
     days.push({ date, type: d?.type || null, done: dn, total: tt, byType, exists: !!d });
     done += dn; total += tt;
   }
@@ -414,7 +423,7 @@ export function regenerateFuture() {
   const t = today();
   update(st => {
     for (const date of Object.keys(st.days)) {
-      if (daysBetween(t, date) <= 0) continue;
+      if (daysBetween(t, date) < 0) continue;
       const d = st.days[date]; if (d.tasks.some(x => x.done)) continue;
       const manual = d.tasks.filter(x => x.kind === 'manual');
       d.tasks = generatePlan(date, d.type, d.travel);

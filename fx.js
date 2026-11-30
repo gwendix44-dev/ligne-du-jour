@@ -65,8 +65,9 @@ export function vt(fn, name, el) {
   if (!document.startViewTransition || reduced()) { fn(); return Promise.resolve(); }
   if (el && name) el.style.viewTransitionName = name;
   const t = document.startViewTransition(() => { fn(); });
-  t.finished.finally(() => { if (el) el.style.viewTransitionName = ''; });
-  return t.finished;
+  t.ready.catch(() => { }); t.updateCallbackDone.catch(() => { });
+  const fin = t.finished.catch(() => { }).finally(() => { if (el) el.style.viewTransitionName = ''; });
+  return fin;
 }
 
 // ---------- Vibrations ----------

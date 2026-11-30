@@ -42,6 +42,21 @@ export function renderSettings(root, ctx) {
     h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Instagram : compte 1'), ig1), h('div', { class: 'field grow' }, h('label', {}, 'compte 2'), ig2)),
     h('button', { class: 'btn soft block', 'data-t': 'project', onclick: async () => { if (await confirmBox({ title: 'Recréer les programmes à venir ?', text: 'Les journées à venir seront recalculées avec tes réglages. Les tâches ajoutées à la main sont conservées.', ok: 'Recréer' })) { regenerateFuture(); changed(); toast('Programmes à venir recréés', { icon: 'refresh' }); } }, html: `${icon('refresh')} Appliquer aux jours à venir` }))));
 
+  // Durées réelles
+  const stepRow = (label, key, min, max, step = 5) => {
+    const val = h('b', {}, `${st.durations[key]} min`);
+    const set = v => { v = Math.max(min, Math.min(max, v)); save(x => { x.durations[key] = v; }); st.durations[key] = v; val.textContent = `${v} min`; regen(); };
+    return h('div', { class: 'setrow' }, h('div', { class: 'grow' }, h('b', {}, label)), h('div', { class: 'stepper2' }, h('button', { 'aria-label': 'Moins', onclick: () => { set(st.durations[key] - step); sfx.pop(); } }, '−'), val, h('button', { 'aria-label': 'Plus', onclick: () => { set(st.durations[key] + step); sfx.pop(); } }, '+')));
+  };
+  let regenT = 0; const regen = () => { clearTimeout(regenT); regenT = setTimeout(() => { regenerateFuture(); changed(); }, 600); };
+  root.append(I(card('Tes durées réelles', 'clock',
+    h('p', { class: 'muted', style: { fontWeight: 700, margin: 0 } }, 'Le programme utilise ces durées. Les jours à venir se recalculent tout seuls.'),
+    stepRow('Douche', 'douche', 5, 60), stepRow('Petit-déjeuner', 'bkf', 5, 60), stepRow('Goûter (16h)', 'gouter', 5, 30), stepRow('Dîner', 'diner', 10, 90),
+    stepRow('Préparer demain', 'prep', 5, 30), stepRow('Séance de sport', 'sport', 15, 60), stepRow('Sortie dans le centre', 'sortie', 15, 180),
+    toggle('Déjeuner au programme', 'Désactivé : un goûter à 16h le remplace', st.lunch, v => { save(x => { x.lunch = v; }); regen(); }),
+    toggle('Rangement de la chambre le soir', 'Désactivé par défaut', st.tidy, v => { save(x => { x.tidy = v; }); regen(); }),
+    h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Jours de sport : séance au réveil, puis douche, puis petit-déjeuner. Jours de voyage : préparation et trajet dans l\'heure avant le train.'))));
+
   // Notifications
   const perm = permission();
   const permBtn = perm === 'granted' ? h('span', { class: 'okline' }, h('i', { html: icon('check', 15) }), 'Rappels autorisés') : perm === 'denied' ? h('p', { class: 'warnline' }, 'Notifications bloquées : autorise-les dans les réglages du site dans Chrome.') : !supported() ? h('p', { class: 'warnline' }, 'Notifications non disponibles ici. Installe l\'appli sur l\'écran d\'accueil.') : h('button', { class: 'btn block', onclick: async () => { const r = await askPermission(); if (r === 'granted') { toast('Rappels activés', { icon: 'bell' }); notifyNow('Ligne du jour', 'Les rappels fonctionnent.'); } changed(); }, html: `${icon('bell')} Autoriser les rappels` });
