@@ -7,7 +7,7 @@ const KEY = 'ligne-du-jour.v1';
 
 export const defaultSettings = () => ({
   wake: 540, bed: 1440, sportDays: [1, 3, 5, 0],
-  insta1: 'Train', insta2: 'Avion', advent: true, lunch: false, tidy: false, durations: { douche: 20, bkf: 15, gouter: 10, diner: 30, prep: 5, sortie: 60, sport: 30, lunch: 45 },
+  insta1: 'Train', insta2: 'Avion', advent: true, lunch: false, tidy: false, durations: { projet: 30, douche: 20, bkf: 15, gouter: 10, diner: 30, prep: 5, sortie: 60, sport: 30, lunch: 45 },
   notif: true, notifTypes: {}, spoken: false, sound: true, haptics: true, motion: 'auto',
   geminiKey: '', model: 'gemini-flash-latest', voiceURI: '', rate: 1.02, pitch: 1.12,
   colors: {}, antiScroll: true, assistantName: 'Lia', muted: false,

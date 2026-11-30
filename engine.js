@@ -50,7 +50,7 @@ export function generatePlan(date, type, travel) {
   let W = st.wake;
   if (type === 'travel' && travel) W = Math.min(W, travel.dep - 60);
   W = Math.max(H(4), Math.min(W, H(13)));
-  const D = { douche: 20, bkf: 15, gouter: 10, diner: 30, prep: 5, sortie: 60, sport: 30, lunch: 45, ...(st.durations || {}) };
+  const D = { projet: 30, douche: 20, bkf: 15, gouter: 10, diner: 30, prep: 5, sortie: 60, sport: 30, lunch: 45, ...(st.durations || {}) };
   const tasks = [];
   const add = t => { tasks.push(t); return t; };
   const free = type === 'free';
@@ -116,15 +116,15 @@ export function generatePlan(date, type, travel) {
     }
     const w = findSlot(tasks, D.sortie, H(14), H(19), H(15) + 15);
     if (w != null) add(mk('Sortie dans le centre', 'walk', w, D.sortie, { note: 'Facultatif. Sans écouteurs si possible, regarde autour de toi', opt: true }));
-    const p = findSlot(tasks, 90, H(14), H(19), H(16) + 15);
-    if (p != null) add(mk('Bloc projets', 'project', p, 90, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }));
+    const p = findSlot(tasks, D.projet, H(14), H(19), H(16) + 15);
+    if (p != null) add(mk('Bloc projets', 'project', p, D.projet, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }));
   }
   // jour de voyage : les tâches s'adaptent et remplissent les trous disponibles (avant le départ, après l'arrivée)
   const trWins = type === 'travel' && travel ? [[morningEnd + 10, travel.dep - 75], [travel.arr + 30, H(21)]].filter(([a, b]) => b - a >= 20) : [];
   if (trWins.length) {
     const fill = (title, ty, dur, opts, pref) => { for (const [a, b] of trWins) { const s = findSlot(tasks, dur, a, b, pref); if (s != null) { add(mk(title, ty, s, dur, opts)); return true; } } return false; };
     if (st.sportDays.includes(day)) fill('Séance : ' + SPORT_TITLES[sIdx], 'sport', D.sport, { note: 'Poids du corps, après le voyage', tag: 'sport', imp: true, workout: 'ABCD'[sIdx] }, H(17));
-    if (!fill('Bloc projets', 'project', 90, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }, H(18))) fill('Bloc projets', 'project', 45, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }, H(18));
+    fill('Bloc projets', 'project', D.projet, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }, H(18));
     fill('Tri des photos du voyage', 'edit', 30, { note: 'Pas de montage lourd, juste du tri', tag: 'sort' }, H(19));
   }
   // publications : TikTok x2 (heures choisies par l'appli) et Instagram tous les 3 jours

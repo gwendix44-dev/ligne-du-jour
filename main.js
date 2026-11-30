@@ -69,7 +69,7 @@ function startAssistantHooks() {
 }
 
 function afterStart() {
-  if (S().planV !== 5) { regenerateFuture(); update(st => { st.planV = 5; }, { silent: true }); }
+  if (S().planV !== 6) { regenerateFuture(); update(st => { st.planV = 6; }, { silent: true }); }
   if (S().workV !== WORK_V) { importSchedule(WORK_TEXT, { replace: true }); update(st => { st.workV = WORK_V; }, { silent: true }); }
   ensureAdvent();
   const info = runCatchup();

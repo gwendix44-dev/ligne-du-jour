@@ -51,7 +51,7 @@ export function renderSettings(root, ctx) {
   let regenT = 0; const regen = () => { clearTimeout(regenT); regenT = setTimeout(() => { regenerateFuture(); changed(); }, 600); };
   root.append(I(card('Tes durées réelles', 'clock',
     h('p', { class: 'muted', style: { fontWeight: 700, margin: 0 } }, 'Le programme utilise ces durées. Les jours à venir se recalculent tout seuls.'),
-    stepRow('Douche', 'douche', 5, 60), stepRow('Petit-déjeuner', 'bkf', 5, 60), stepRow('Goûter (16h)', 'gouter', 5, 30), stepRow('Dîner', 'diner', 10, 90),
+    stepRow('Bloc projets', 'projet', 15, 120), stepRow('Douche', 'douche', 5, 60), stepRow('Petit-déjeuner', 'bkf', 5, 60), stepRow('Goûter (16h)', 'gouter', 5, 30), stepRow('Dîner', 'diner', 10, 90),
     stepRow('Préparer demain', 'prep', 5, 30), stepRow('Séance de sport', 'sport', 15, 60), stepRow('Sortie dans le centre', 'sortie', 15, 180),
     toggle('Déjeuner au programme', 'Désactivé : un goûter à 16h le remplace', st.lunch, v => { save(x => { x.lunch = v; }); regen(); }),
     toggle('Rangement de la chambre le soir', 'Désactivé par défaut', st.tidy, v => { save(x => { x.tidy = v; }); regen(); }),
