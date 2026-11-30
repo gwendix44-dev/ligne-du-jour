@@ -578,9 +578,10 @@ export function addFixedEvent(date, ev) {
       if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title))) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
       if (o.net) w0 = Math.max(w0, H(12));
       if (date === today()) w0 = Math.max(w0, r5(nowMin()));
-      const ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);
+      let ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);
+      if (ns == null && o.net) ns = findSlot(d.tasks.filter(x => x.type !== 'chill'), o.dur, w0, H(22) + 30, o.start, true);
       if (ns != null) { const from = o.start; o.start = ns; d.tasks.push(o); moved.push({ title: o.title, from, to: ns }); }
-      else if (o.imp) { d.tasks.push(o); moved.push({ title: o.title, conflict: true }); }
+      else if (o.imp && t.type !== 'work') { d.tasks.push(o); moved.push({ title: o.title, conflict: true }); }
       else moved.push({ title: o.title, dropped: true });
     }
     d.tasks.sort((a, b) => a.start - b.start);
@@ -613,16 +614,25 @@ export function resolveDate(v) {
 }
 
 // Import d'un planning de travail : une ligne par mission « AAAA-MM-JJ HH:MM-HH:MM | note »
-export function importSchedule(text) {
-  let n = 0, skipped = 0; const errors = [];
+// Les missions d'un même jour forment un seul bloc, du premier début à la dernière fin, sans pause.
+export function importSchedule(text, { replace = false } = {}) {
+  let n = 0, skipped = 0; const errors = []; const byDate = {};
   String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach((line, i) => {
     const m = line.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2})[:h](\d{2})\s*[-–>]+\s*(\d{1,2})[:h](\d{2})\s*(?:\|\s*(.*))?$/);
     if (!m) { errors.push(i + 1); return; }
-    const date = m[1], start = +m[2] * 60 + +m[3], end = +m[4] * 60 + +m[5];
-    if (end <= start || daysBetween(today(), date) < 0) { skipped++; return; }
-    const d = getDay(date);
-    if (d && d.tasks.some(t => t.type === 'work' && t.start === start && t.dur === end - start)) { skipped++; return; }
-    addFixedEvent(date, { title: 'Travail', type: 'work', start, dur: end - start, note: m[6] || '' }); n++;
+    const start = +m[2] * 60 + +m[3], end = +m[4] * 60 + +m[5];
+    if (end <= start) { skipped++; return; }
+    (byDate[m[1]] = byDate[m[1]] || []).push({ start, end, note: m[6] || '' });
   });
+  for (const date of Object.keys(byDate).sort()) {
+    if (daysBetween(today(), date) < 0) { skipped++; continue; }
+    const list = byDate[date]; const start = Math.min(...list.map(x => x.start)), end = Math.max(...list.map(x => x.end));
+    const note = list.sort((a, b) => a.start - b.start).map(x => x.note).filter(Boolean).join(' · ');
+    getDay(date);
+    if (replace) update(st => { const d = st.days[date]; if (d) d.tasks = d.tasks.filter(t => !(t.type === 'work' && !t.done)); }, { silent: true });
+    const d = getDay(date, false);
+    if (d && d.tasks.some(t => t.type === 'work' && t.start === start && t.dur === end - start)) { skipped++; continue; }
+    addFixedEvent(date, { title: 'Travail', type: 'work', start, dur: end - start, note }); n++;
+  }
   return { n, skipped, errors };
 }

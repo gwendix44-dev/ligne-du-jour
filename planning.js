@@ -36,7 +36,7 @@ export function renderPlanning(root, ctx) {
     cad('dumbbell', 'sport', `${w.sport}/${plannedSport || 4} séances`, '30 min, poids du corps', plannedSport ? w.sport / plannedSport : 0)))));
 
   // emploi du temps : jours de gauche à droite, heures de haut en bas
-  root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ton emploi du temps'), h('small', {}, `${Math.round(w.pct * 100)} % faits`))));
+  root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ton emploi du temps'), h('div', { class: 'chips' }, !isThis ? h('button', { class: 'chip', onclick: () => navigate('plan', { week: weekStart(today()) }) }, 'Aujourd\'hui') : null, h('button', { class: 'iconbtn', 'aria-label': 'Semaine précédente', onclick: () => navigate('plan', { week: addDays(ws, -7) }), html: icon('left') }), h('button', { class: 'iconbtn', 'aria-label': 'Semaine suivante', onclick: () => navigate('plan', { week: addDays(ws, 7) }), html: icon('right') })))));
   const PX = 30; let h0 = 6; w.days.forEach(wd => (S().days[wd.date]?.tasks || []).forEach(t => { h0 = Math.min(h0, Math.floor(t.start / 60)); })); const h1 = 24, H = (h1 - h0) * PX;
   const gut = h('div', { class: 'tt-gut', style: { height: H + 'px' } }); for (let k = h0; k < h1; k += 2) gut.append(h('span', { style: { top: (k - h0) * PX + 'px' } }, k + 'h'));
   const tt = h('div', { class: 'tt' }, h('div', { class: 'tt-corner' }), ...w.days.map(wd => { const dd = pd(wd.date); const isT = wd.date === today(); return h('button', { class: 'tt-head' + (isT ? ' now' : ''), 'aria-label': `${DAYS[dd.getDay()]} ${dd.getDate()}`, onclick: () => navigate('today', { date: wd.date }) }, h('small', {}, DAYS_S[dd.getDay()]), h('b', {}, String(dd.getDate()))); }), gut);
@@ -50,7 +50,10 @@ export function renderPlanning(root, ctx) {
     if (isT) { const n = nowMin(); if (n >= h0 * 60) col.append(h('u', { class: 'tt-now', style: { top: (n - h0 * 60) / 60 * PX + 'px' } })); }
     tt.append(col);
   });
-  root.append(I(h('section', { class: 'card ttwrap' }, tt)));
+  const wrap = h('section', { class: 'card ttwrap' }, tt); let sx = 0, sy = 0;
+  wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  wrap.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) navigate('plan', { week: addDays(ws, dx < 0 ? 7 : -7) }); }, { passive: true });
+  root.append(I(wrap));
 
   // semaine type
   root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ta semaine vidéo'), h('small', {}, 'à rebours depuis samedi'))));

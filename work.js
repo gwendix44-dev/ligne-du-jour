@@ -1,5 +1,5 @@
 // Planning de travail de décembre 2026 : importé une seule fois au démarrage
-export const WORK_V = 1;
+export const WORK_V = 2;
 export const WORK_TEXT = `2026-12-06 12:34-15:42 | Nantes → Paris Montparnasse
 2026-12-06 16:09-19:14 | Paris Montparnasse → Nantes
 2026-12-11 12:34-15:42 | Nantes → Paris Montparnasse
