@@ -523,10 +523,29 @@ export const FILLERS = [
   { title: '25 minutes sur le projet en cours', type: 'project', dur: 25 }, { title: 'Gainage + abdos', type: 'sport', dur: 20 }, { title: 'Lire 20 minutes', type: 'chill', dur: 20 },
   { title: 'Vocabulaire d\'anglais', type: 'project', dur: 15 }, { title: 'Préparer les posts de demain', type: 'social', dur: 20 }, { title: 'Faire la lessive', type: 'tidy', dur: 15 },
 ];
+// Idées hors du commun, cohérentes avec ton profil, avec un gain concret
+export const GAIN_IDEAS = [
+  { title: 'Écouter 10 min d\'un podcast en anglais, noter 5 mots', type: 'project', dur: 15, gain: 'TOEIC' },
+  { title: 'Résumer à voix haute en anglais ce que tu as fait aujourd\'hui', type: 'project', dur: 10, gain: 'Anglais oral' },
+  { title: 'Traduire 10 phrases d\'accueil client en anglais', type: 'project', dur: 15, gain: 'Anglais pro' },
+  { title: 'Mini-test TOEIC : 10 questions de grammaire', type: 'project', dur: 15, gain: 'TOEIC' },
+  { title: 'Répondre à 3 offres d\'intérim (accueil, hôte)', type: 'project', dur: 25, gain: 'Emploi' },
+  { title: 'Relancer une agence d\'intérim par message', type: 'social', dur: 10, gain: 'Emploi' },
+  { title: 'Mettre à jour ton CV avec ta dernière mission', type: 'project', dur: 20, gain: 'Emploi' },
+  { title: 'Préparer 3 réponses à « parlez-moi de vous »', type: 'project', dur: 15, gain: 'Entretiens' },
+  { title: 'Repérer 5 entreprises d\'événementiel à Nantes à contacter', type: 'project', dur: 20, gain: 'Réseau' },
+  { title: 'Écrire 3 lignes de gratitude et ton objectif de demain', type: 'chill', dur: 5, gain: 'Mental' },
+  { title: '5 minutes de respiration, téléphone dans une autre pièce', type: 'chill', dur: 5, gain: 'Calme' },
+  { title: 'Marche rapide de 15 min sans écouteurs', type: 'walk', dur: 15, gain: 'Énergie' },
+  { title: 'Routine peau + préparer ta tenue de demain', type: 'tidy', dur: 10, gain: 'Confiance' },
+  { title: 'Lire 10 pages d\'un livre de développement perso', type: 'chill', dur: 15, gain: 'Discipline' },
+  { title: 'Apprendre une nouvelle compétence sur 15 min (Excel, montage, négociation)', type: 'project', dur: 15, gain: 'Compétence' },
+  { title: 'Écrire ta liste « 3 choses à faire demain » et la photographier', type: 'project', dur: 5, gain: 'Focus' },
+];
 export function fillerIdeas(len, n = 4) {
-  const ok = FILLERS.filter(f => f.dur <= len); const out = []; const pool = [...ok];
-  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  return out;
+  const pick = (arr, k) => { const pool = arr.filter(f => f.dur <= len), o = []; while (o.length < k && pool.length) o.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); return o; };
+  const g = pick(GAIN_IDEAS, Math.ceil(n / 2)); const r = pick(FILLERS, n - g.length);
+  const out = [...g, ...r]; return out.sort(() => Math.random() - .5);
 }
 // Temps libre à partir de maintenant jusqu'au prochain repère
 export function freeNow(date = today()) {

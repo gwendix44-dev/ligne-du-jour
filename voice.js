@@ -215,6 +215,21 @@ async function gemini(userText) {
   return 'C\'est fait.';
 }
 
+// Idées surprenantes à gain concret, générées par Gemini
+export async function surpriseIdeas(len) {
+  const st = S().settings; const key = st.geminiKey; if (!key) throw { code: 'nokey' };
+  const prompt = `Propose 4 tâches originales et concrètes, hors du commun, pour quelqu'un de 22 ans à Nantes qui cherche des missions d'accueil/hôte en intérim, prépare le TOEIC, et travaille sur son développement personnel. Chaque tâche dure au plus ${Math.max(10, len)} minutes et apporte un gain réel. Réponds uniquement par un JSON : [{"title":"...","dur":10,"gain":"mot court","type":"project|chill|walk|social|sport|tidy"}]`;
+  const models = [st.model || 'gemini-flash-latest', 'gemini-2.5-flash'];
+  for (const m of models) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 1, responseMimeType: 'application/json' } }) });
+    if (res.status === 404) continue; if (!res.ok) throw { code: 'net', status: res.status };
+    const data = await res.json(); const txt = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '[]';
+    const arr = JSON.parse(txt.replace(/^```json|```$/g, '')); const okT = ['project', 'chill', 'walk', 'social', 'sport', 'tidy'];
+    return arr.slice(0, 4).map(x => ({ title: String(x.title).slice(0, 80), dur: Math.min(Math.max(5, +x.dur || 10), Math.max(10, len)), gain: String(x.gain || '').slice(0, 20), type: okT.includes(x.type) ? x.type : 'project' }));
+  }
+  throw { code: 'net' };
+}
+
 // ---------- Commandes locales (sans IA) ----------
 function local(text) {
   const t = norm(text);

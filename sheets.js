@@ -7,7 +7,7 @@ import { getDay, addTask, updateTask, deleteTask, setDayType, addFixedEvent, fil
 import { daysBetween as daysBetweenDates, today, nowMin, fmt, fmtDur, parseHM, longDate, shortDate, addDays, pad, weekStart, cap } from './util.js';
 import { buzz, sfx, springAnim, confetti } from './fx.js';
 import { openFocus, openWorkout } from './timer.js';
-import { listenOnce, canListen } from './voice.js';
+import { listenOnce, canListen, surpriseIdeas } from './voice.js';
 
 const emit = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
 export const changed = () => emit('data-changed');
@@ -217,9 +217,9 @@ export function openGapFiller(date, start, len) {
     title: 'Du temps pour toi', build: (inner, api) => {
       inner.append(h('p', { class: 'muted', style: { fontWeight: 700, margin: 0 } }, `Il te reste ${fmtDur(len)} libres à partir de ${fmt(start)}. Prends une idée, ou profites-en.`));
       const list = h('div', { class: 'slots' }); inner.append(list);
-      const draw = () => { list.innerHTML = ''; fillerIdeas(len, 4).forEach(f => list.append(h('button', { class: 'slot', 'data-t': f.type, onclick: () => { const t = addTask(date, { title: f.title, type: f.type, start, dur: Math.min(f.dur, len), imp: false }); sfx.pop(); buzz(12); api.close(); changed(); navigate('today', { date, highlight: t.id }); } }, h('b', {}, f.title), h('small', {}, `${f.dur} min · ${TYPES[f.type].short}`)))); };
+      let ideas = null; const draw = () => { list.innerHTML = ''; (ideas || fillerIdeas(len, 4)).forEach(f => list.append(h('button', { class: 'slot', 'data-t': f.type, onclick: () => { const t = addTask(date, { title: f.title, type: f.type, start, dur: Math.min(f.dur, len), imp: false }); sfx.pop(); buzz(12); api.close(); changed(); navigate('today', { date, highlight: t.id }); } }, h('b', {}, f.title), h('small', {}, `${f.dur} min · ${f.gain ? '★ ' + f.gain : TYPES[f.type].short}`)))); };
       draw();
-      inner.append(h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', onclick: draw, html: `${icon('dice')} Autres idées` }), h('button', { class: 'btn soft grow', 'data-t': 'chill', onclick: () => api.close() }, 'Je souffle')));
+      inner.append(h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', onclick: () => { ideas = null; draw(); }, html: `${icon('dice')} Autres idées` }), h('button', { class: 'btn ghost grow', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { ideas = await surpriseIdeas(len); draw(); } catch (x) { toast(x.code === 'nokey' ? 'Ajoute ta clé Gemini dans les réglages' : 'Lia n\'a pas répondu, réessaie', { icon: 'bolt' }); } b.disabled = false; }, html: `${icon('sparkle')} Surprends-moi` }), h('button', { class: 'btn soft grow', 'data-t': 'chill', onclick: () => api.close() }, 'Je souffle')));
     },
   });
 }

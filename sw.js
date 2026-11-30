@@ -1,4 +1,4 @@
-const V = 'ldj-v5';
+const V = 'ldj-v6';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'base.css', 'components.css', 'screens.css', 'fredoka.woff2', 'nunito.woff2', 'icon.svg', 'icon-192.png',
   'main.js', 'util.js', 'art.js', 'data.js', 'store.js', 'engine.js', 'fx.js', 'ui.js', 'timer.js', 'notify.js', 'voice.js', 'sheets.js',
   'today.js', 'planning.js', 'videos.js', 'stats.js', 'settings.js', 'onboarding.js'];
