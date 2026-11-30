@@ -1,0 +1,421 @@
+// Moteur : génération des journées, placement intelligent, séries, stats, XP
+import { S, update } from './store.js';
+import { TYPES, DEFAULT_DUR, WEEK_EDIT, BADGES, levelOf, WORKOUTS } from './data.js';
+import { uid, dow, epochDay, addDays, today, nowMin, cap, weekStart, daysBetween, pd, dstr } from './util.js';
+
+const H = h => h * 60;
+const SPORT_TITLES = ['Épaules & bras', 'Abdos & gainage', 'Brûle-graisse', 'Haut du corps + abdos'];
+
+// ---------- Placement ----------
+// Intervalles occupés (les tâches "passives" comme le train peuvent être chevauchées si ignorePassive)
+function busy(tasks, ignorePassive) {
+  return tasks.filter(t => !(ignorePassive && t.passive)).map(t => [t.start, t.start + t.dur]).sort((a, b) => a[0] - b[0]);
+}
+// Trouve le meilleur début pour une tâche de durée dur dans [w0,w1], le plus proche de "prefer"
+export function findSlot(tasks, dur, w0, w1, prefer, ignorePassive = false) {
+  const b = busy(tasks, ignorePassive);
+  const gaps = []; let cur = w0;
+  for (const [s, e] of b) { if (e <= cur) continue; if (s > cur) gaps.push([cur, Math.min(s, w1)]); cur = Math.max(cur, e); if (cur >= w1) break; }
+  if (cur < w1) gaps.push([cur, w1]);
+  let best = null;
+  for (const [g0, g1] of gaps) {
+    if (g1 - g0 < dur) continue;
+    const c = Math.round(Math.max(g0, Math.min(prefer, g1 - dur)) / 5) * 5;
+    const cc = Math.max(g0, Math.min(c, g1 - dur));
+    const score = Math.abs(cc - prefer);
+    if (!best || score < best.score) best = { start: cc, score };
+  }
+  return best ? best.start : null;
+}
+// Plusieurs propositions (tôt / proche de la préférence / tard)
+export function slotChoices(tasks, dur, w0, w1, prefer, ignorePassive = false) {
+  const out = new Set();
+  const b = busy(tasks, ignorePassive); const gaps = []; let cur = w0;
+  for (const [s, e] of b) { if (e <= cur) continue; if (s > cur) gaps.push([cur, Math.min(s, w1)]); cur = Math.max(cur, e); if (cur >= w1) break; }
+  if (cur < w1) gaps.push([cur, w1]);
+  const ok = gaps.filter(g => g[1] - g[0] >= dur);
+  if (!ok.length) return [];
+  const pref = findSlot(tasks, dur, w0, w1, prefer, ignorePassive); if (pref != null) out.add(pref);
+  const first = Math.ceil(ok[0][0] / 5) * 5; out.add(first);
+  const lastG = ok[ok.length - 1]; out.add(Math.floor((lastG[1] - dur) / 5) * 5);
+  return [...out].filter(s => s >= w0 && s + dur <= w1).sort((a, b) => a - b).slice(0, 3);
+}
+
+const mk = (title, type, start, dur, extra = {}) => ({ id: uid(), title, type, start: Math.round(start), dur, done: false, doneAt: null, kind: 'auto', ...extra });
+
+// ---------- Génération d'une journée ----------
+export function generatePlan(date, type, travel) {
+  const st = S().settings;
+  const day = dow(date); const ed = epochDay(date);
+  let W = st.wake;
+  if (type === 'travel' && travel) W = Math.min(W, travel.dep - 130);
+  W = Math.max(H(5), Math.min(W, H(13)));
+  const tasks = [];
+  const add = t => { tasks.push(t); return t; };
+  const free = type === 'free';
+
+  // ancres : lever, repas, soirée
+  add(mk('Lever & douche', 'morning', W, 30, { note: "Verre d'eau, douche, fenêtre ouverte", tag: 'wake' }));
+  add(mk('Petit-déjeuner sans téléphone', 'meal', W + 30, 30, { note: 'Pose le téléphone dans une autre pièce', tag: 'meal' }));
+  if (!free && type !== 'travel') add(mk('Mini-routine', 'morning', W + 60, 15, { note: "5 minutes d'étirements, un grand verre d'eau" }));
+
+  const lunchAt = Math.max(H(12) + 45, W + 150);
+  const dinnerAt = H(19) + 30;
+  const trainBlock = type === 'travel' && travel ? [travel.dep, travel.arr] : null;
+  const overlapsTrain = (s, d) => trainBlock && s < trainBlock[1] && s + d > trainBlock[0];
+
+  if (type === 'travel' && travel) {
+    const pre = Math.max(W + 60, travel.dep - 45);
+    if (travel.dep - 45 > W + 60) add(mk('Sac prêt + départ pour la gare', 'travel', travel.dep - 45, 30, { note: 'Billet, chargeur, batterie externe', tag: 'prep' }));
+    const from = travel.from ? travel.from : 'Départ', to = travel.to ? travel.to : 'Arrivée';
+    add(mk(`Train ${from} → ${to}`, 'travel', travel.dep, Math.max(15, travel.arr - travel.dep), { passive: true, tag: 'train', note: 'Départ à ' + hm(travel.dep) + ', arrivée à ' + hm(travel.arr) }));
+    add(mk('Arrivée et installation', 'travel', travel.arr, 30, { note: 'Pose tes affaires, repère le quartier' }));
+    if (travel.arr - travel.dep >= 120) add(mk('Trier les photos du trajet', 'edit', travel.dep + 30, 45, { passive: true, tag: 'sort', note: 'Dans le train, sans scroller' }));
+    if (!overlapsTrain(lunchAt, 45)) add(mk('Déjeuner', 'meal', lunchAt, 45, { tag: 'meal' }));
+    else add(mk('Repas dans le train', 'meal', Math.max(travel.dep + 20, H(12) + 30), 30, { passive: true, tag: 'meal', note: 'Prends de quoi manger avant de monter' }));
+    const dAt = overlapsTrain(dinnerAt, 30) ? travel.arr + 60 : dinnerAt;
+    add(mk('Dîner', 'meal', Math.min(dAt, H(21)), 30, { tag: 'meal' }));
+  } else {
+    add(mk('Déjeuner', 'meal', lunchAt, 45, { tag: 'meal' }));
+    add(mk('Dîner', 'meal', dinnerAt, 30, { tag: 'meal' }));
+  }
+
+  // soirée : rangement léger puis film
+  if (free || type === 'busy') {
+    add(mk('Rangement de la chambre', 'tidy', H(20), 25, { note: 'Surfaces dégagées, linge trié' }));
+    add(mk('Préparer demain', 'tidy', H(20) + 25, 15, { note: 'Tenue, sac, liste des tâches' }));
+  }
+  if (free) add(mk('Trier les rushs (léger)', 'edit', H(20) + 40, 20, { note: 'Pas de montage lourd, juste du tri', tag: 'sort' }));
+  if (free || type === 'travel') add(mk('Film', 'chill', H(21), 120, { note: 'Écran, mais pas de réseaux sociaux' }));
+  add(mk('Téléphone posé', 'night', H(23), 30, { note: 'Mode avion, brossage de dents, lecture', tag: 'phone' }));
+  add(mk('Coucher', 'night', H(23) + 30, 30, { note: 'Lumières éteintes à minuit', tag: 'bed' }));
+
+  const ign = true;
+  // bloc YouTube de la semaine (jours libres seulement)
+  if (free) {
+    const we = WEEK_EDIT[day]; let dur = we.dur;
+    const pref = Math.max(W + 60, H(10));
+    while (dur >= 30) {
+      const s = findSlot(tasks, dur, W + 30, H(18), pref);
+      if (s != null) { add(mk(we.title, 'edit', s, dur, { note: we.note, tag: dur >= 90 ? 'montage' : 'ytpub', imp: true, yt: day })); break; }
+      dur -= 30;
+    }
+    // sport planifié sur les jours choisis
+    if (st.sportDays.includes(day)) {
+      const idx = Math.max(0, st.sportDays.indexOf(day)) % 4;
+      const s = findSlot(tasks, 30, H(13) + 45, H(19), H(14) + 15);
+      if (s != null) add(mk('Séance : ' + SPORT_TITLES[idx], 'sport', s, 30, { note: 'Poids du corps, dans ta chambre', tag: 'sport', imp: true, workout: 'ABCD'[idx] }));
+    }
+    const w = findSlot(tasks, 30, H(14), H(19), H(15) + 15);
+    if (w != null) add(mk('Sortie à pied', 'walk', w, 30, { note: 'Sans écouteurs si possible, regarde autour de toi' }));
+    const p = findSlot(tasks, 90, H(14), H(19), H(16) + 15);
+    if (p != null) add(mk('Bloc projets', 'project', p, 90, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }));
+  }
+  // publications : TikTok x2 (heures choisies par l'appli) et Instagram tous les 3 jours
+  const place = (t, w0, w1, pref, dur) => { const s = findSlot(tasks, dur, w0, w1, pref, true); if (s != null) { t.start = s; tasks.push(t); } };
+  place(mk('TikTok n°1', 'social', 0, 10, { tag: 'tiktok', imp: true, net: 'tiktok', n: 1, note: 'Première vidéo du jour' }), W, H(15) + 30, free ? H(13) + 50 : H(12) + 40, 10);
+  place(mk('TikTok n°2', 'social', 0, 10, { tag: 'tiktok', imp: true, net: 'tiktok', n: 2, note: 'Deuxième vidéo du jour' }), H(17), H(21) + 30, H(18) + 15, 10);
+  if (ed % 3 === 0) {
+    const ig = mk('Photo Instagram', 'social', 0, 10, { tag: 'insta', imp: true, net: 'insta', note: 'La même photo sur les deux comptes', subs: [{ label: st.insta1, done: false }, { label: st.insta2, done: false }] });
+    place(ig, H(14), H(21), H(17) + 30, 10);
+  }
+  tasks.sort((a, b) => a.start - b.start);
+  return tasks;
+}
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+
+// ---------- Accès aux journées ----------
+export function getDay(date, create = true) {
+  const s = S();
+  if (!s.days[date] && create) {
+    const cmp = daysBetween(today(), date);
+    if (cmp < 0) return null; // jours passés non vécus : on ne les invente pas
+    update(st => { st.days[date] = { type: 'free', tasks: [], travel: null }; st.days[date].tasks = generatePlan(date, 'free', null); }, { silent: true });
+  }
+  return s.days[date] || null;
+}
+export const dayStats = d => {
+  if (!d) return { total: 0, done: 0, pct: 0 };
+  const total = d.tasks.length, done = d.tasks.filter(t => t.done).length;
+  return { total, done, pct: total ? done / total : 0 };
+};
+
+export function setDayType(date, type, travel) {
+  update(st => {
+    const d = st.days[date] || (st.days[date] = { type, tasks: [], travel: null });
+    const manual = d.tasks.filter(t => t.kind === 'manual');
+    d.type = type; d.travel = type === 'travel' ? travel : null;
+    d.tasks = generatePlan(date, type, d.travel);
+    for (const m of manual) {
+      const s = findSlot(d.tasks, m.dur, 5 * 60, 1440, m.start, true);
+      m.start = s != null ? s : m.start; d.tasks.push(m);
+    }
+    d.tasks.sort((a, b) => a.start - b.start);
+  });
+}
+
+// ---------- Actions sur les tâches ----------
+export const XP_BASE = { sport: 20, edit: 25, social: 12, project: 15, walk: 12, tidy: 10, morning: 8, meal: 6, chill: 6, night: 8, travel: 10 };
+export function taskXp(t) { return Math.round((XP_BASE[t.type] || 8) + Math.min(20, t.dur / 15)); }
+
+export function toggleTask(date, id, force) {
+  let res = null;
+  update(st => {
+    const d = st.days[date]; if (!d) return;
+    const t = d.tasks.find(x => x.id === id); if (!t) return;
+    const val = force === undefined ? !t.done : force;
+    if (val === t.done) return;
+    t.done = val; t.doneAt = val ? Date.now() : null;
+    if (t.subs) t.subs.forEach(s => s.done = val);
+    if (val) { t.xp = taskXp(t); st.xp += t.xp; } else { st.xp = Math.max(0, st.xp - (t.xp || 0)); t.xp = 0; }
+    res = { t, done: val, dayComplete: val && d.tasks.every(x => x.done) };
+    if (res.dayComplete && !d.bonus) { d.bonus = true; st.xp += 50; }
+  });
+  return res;
+}
+export function toggleSub(date, id, idx) {
+  let res = null;
+  update(st => {
+    const d = st.days[date]; const t = d && d.tasks.find(x => x.id === id); if (!t || !t.subs) return;
+    t.subs[idx].done = !t.subs[idx].done;
+    const all = t.subs.every(s => s.done);
+    if (all !== t.done) { t.done = all; t.doneAt = all ? Date.now() : null; if (all) { t.xp = taskXp(t); st.xp += t.xp; } else { st.xp = Math.max(0, st.xp - (t.xp || 0)); t.xp = 0; } res = { t, done: all, dayComplete: all && d.tasks.every(x => x.done) }; }
+  });
+  return res;
+}
+export function addTask(date, task) {
+  let t;
+  getDay(date);
+  update(st => {
+    const d = st.days[date];
+    t = mk(task.title, task.type, task.start, task.dur, { kind: 'manual', note: task.note || '', imp: !!task.imp, ...(task.extra || {}) });
+    d.tasks.push(t); d.tasks.sort((a, b) => a.start - b.start);
+  });
+  return t;
+}
+export function updateTask(date, id, patch) {
+  update(st => { const t = st.days[date]?.tasks.find(x => x.id === id); if (t) { Object.assign(t, patch); st.days[date].tasks.sort((a, b) => a.start - b.start); } });
+}
+export function deleteTask(date, id) {
+  update(st => { const d = st.days[date]; if (!d) return; const t = d.tasks.find(x => x.id === id); if (t && t.done) st.xp = Math.max(0, st.xp - (t.xp || 0)); d.tasks = d.tasks.filter(x => x.id !== id); });
+}
+export function moveTaskToDay(fromDate, id, toDate, start) {
+  update(st => {
+    const f = st.days[fromDate]; if (!f) return; const i = f.tasks.findIndex(x => x.id === id); if (i < 0) return;
+    const [t] = f.tasks.splice(i, 1); t.start = start; t.done = false; t.doneAt = null;
+    const d = st.days[toDate]; d.tasks.push(t); d.tasks.sort((a, b) => a.start - b.start);
+  });
+}
+
+// ---------- Ajout intelligent ----------
+const TYPE_WORDS = [
+  ['sport', /\b(sport|pompes?|muscu|musculation|gainage|abdos?|squats?|course|courir|footing|gym|exercices?|étirements?|yoga|séance)\b/],
+  ['edit', /\b(montage|monter|rushs?|vidéo youtube|youtube|miniature|compilation|trip report|étalonnage|dérushage|export)\b/],
+  ['social', /\b(tiktok|insta|instagram|poster|publier|post|story|stories|réseaux)\b/],
+  ['walk', /\b(marche|marcher|balade|promenade|sortie|prendre l'air|prendre l'air|dehors)\b/],
+  ['tidy', /\b(ranger|rangement|ménage|nettoyer|vaisselle|lessive|linge|courses?|poubelles?|trier mes affaires)\b/],
+  ['chill', /\b(film|série|serie|jeu|jouer|jeux|détente|détendre|lire|lecture|musique|netflix)\b/],
+  ['travel', /\b(train|voyage|gare|billet|trajet|valise|valises|interrail|tgv|spotting|spotter)\b/],
+  ['meal', /\b(manger|repas|déjeuner|dejeuner|dîner|diner|petit[- ]déj|cuisiner|cuisine|goûter|gouter)\b/],
+  ['night', /\b(dormir|sieste|méditer|méditation|coucher|relaxation|respirer)\b/],
+  ['project', /\b(anglais|toeic|appli|application|code|coder|projet|apprendre|cours|réviser|étudier|site|candidature|cv|emploi|mission|travail|bosser)\b/],
+];
+const NUM_WORDS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5 };
+
+export function parseTaskText(raw) {
+  let text = ' ' + raw.trim().toLowerCase().replace(/[’]/g, "'") + ' ';
+  const out = { title: '', type: null, dur: null, exact: null, day: null, part: null, after: null };
+  // durée
+  let m;
+  if ((m = text.match(/(\d+|un|une|deux|trois|quatre|cinq)\s?(?:h|heures?)\s?(\d{1,2})?(?!\w)/))) {
+    const h = NUM_WORDS[m[1]] || +m[1]; out.dur = h * 60 + (m[2] ? +m[2] : 0);
+    if (!/[a-z]h\d/.test(m[0]) || true) text = text.replace(m[0], ' ');
+    // "à 15h" est une heure, pas une durée : on le vérifie ci-dessous
+    if (/\bà\s*$/.test(text.slice(0, m.index + 1))) { out.exact = h * 60 + (m[2] ? +m[2] : 0); out.dur = null; }
+  }
+  if (out.dur == null && (m = text.match(/(\d+)\s?(?:minutes?|min)\b/))) { out.dur = +m[1]; text = text.replace(m[0], ' '); }
+  if (out.dur == null && /demi[- ]heure/.test(text)) { out.dur = 30; text = text.replace(/une?\s+demi[- ]heure|demi[- ]heure/, ' '); }
+  if (out.dur == null && /quart d'heure/.test(text)) { out.dur = 15; text = text.replace(/un quart d'heure|quart d'heure/, ' '); }
+  // heure précise : "à 15h", "à 15h30", "à 9:30"
+  if (out.exact == null && (m = text.match(/\b(?:à|vers)\s*(\d{1,2})\s?(?:h|:)\s?(\d{2})?/))) { out.exact = +m[1] * 60 + (m[2] ? +m[2] : 0); text = text.replace(m[0], ' '); }
+  // jour
+  if (/\bdemain\b/.test(text)) { out.day = 1; text = text.replace(/\bdemain\b/, ' '); }
+  else if (/\baprès[- ]demain\b/.test(text)) { out.day = 2; text = text.replace(/\baprès[- ]demain\b/, ' '); }
+  else if (/\b(ce soir|aujourd'hui|tout à l'heure)\b/.test(text)) out.day = 0;
+  const days = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  days.forEach((n, i) => { if (new RegExp('\\b' + n + '\\b').test(text)) { out.dow = i; text = text.replace(new RegExp('\\b' + n + '\\b'), ' '); } });
+  // moment de la journée
+  if (/\bsoir\b/.test(text)) { out.part = 'soir'; text = text.replace(/\bce soir\b|\bsoir\b/, ' '); }
+  else if (/\bmatin\b/.test(text)) { out.part = 'matin'; text = text.replace(/\bmatin\b/, ' '); }
+  else if (/après[- ]midi/.test(text)) { out.part = 'aprem'; text = text.replace(/après[- ]midi/, ' '); }
+  if (/après le film/.test(text)) { out.part = 'film'; text = text.replace(/après le film/, ' '); }
+  if (/avant le film/.test(text)) { out.part = 'avantfilm'; text = text.replace(/avant le film/, ' '); }
+  // type
+  for (const [k, re] of TYPE_WORDS) if (re.test(raw.toLowerCase())) { out.type = k; break; }
+  if (!out.type) out.type = 'project';
+  // titre
+  let title = text.replace(/\b(j'ai envie de|j'ai envie d'|envie de|je veux|je voudrais|j'aimerais|faire|ajoute|ajouter|mets|mettre|planifie|planifier|il faut que je|je dois|pense à|penser à|aujourd'hui|dans ma chambre|s'il te plaît|stp)\b/g, ' ').replace(/[,.:;!?]/g, ' ').replace(/\s+/g, ' ').trim();
+  title = title.replace(/^(de|d'|du|des|le|la|les|un|une|l')\s*/i, '').trim();
+  out.title = cap(title || raw.trim());
+  if (!out.dur) out.dur = /\bappeler|appel\b/.test(raw.toLowerCase()) ? 15 : DEFAULT_DUR[out.type];
+  out.dur = Math.max(5, Math.min(480, Math.round(out.dur / 5) * 5));
+  return out;
+}
+
+const PREFER = { sport: H(14) + 15, walk: H(15) + 15, edit: H(10), project: H(16), tidy: H(17), social: H(18), chill: H(21), meal: H(13), night: H(23), travel: H(11), morning: H(9) };
+const PARTS = { matin: [H(8), H(12) + 30, H(10)], aprem: [H(13) + 30, H(18) + 30, H(15) + 30], soir: [H(19), H(23), H(20)], film: [H(23), H(23) + 30, H(23)], avantfilm: [H(20), H(21), H(20)] };
+
+// Propose jusqu'à 3 créneaux sur le jour demandé (ou les jours suivants si plein)
+export function suggestSlots(parsed, { fromDate = today(), maxDays = 8 } = {}) {
+  let startDate = fromDate;
+  if (parsed.day != null) startDate = addDays(today(), parsed.day);
+  else if (parsed.dow != null) { for (let i = 0; i < 7; i++) { const d = addDays(today(), i); if (dow(d) === parsed.dow) { startDate = d; break; } } }
+  const results = [];
+  for (let i = 0; i < maxDays && results.length === 0; i++) {
+    const date = addDays(startDate, i);
+    if (daysBetween(today(), date) < 0) continue;
+    const day = getDay(date); if (!day) continue;
+    let w0 = Math.max(H(6), S().settings.wake), w1 = H(23);
+    let pref = PREFER[parsed.type] ?? H(15);
+    if (parsed.part && PARTS[parsed.part]) { [w0, w1, pref] = PARTS[parsed.part]; w0 = Math.max(w0, 0); }
+    if (parsed.exact != null) { w0 = Math.max(w0 - 120, 0); w1 = Math.min(parsed.exact + 180, 1440); pref = parsed.exact; }
+    if (date === today()) w0 = Math.max(w0, Math.ceil((nowMin() + 5) / 5) * 5);
+    const ign = ['social', 'project', 'edit'].includes(parsed.type);
+    const choices = slotChoices(day.tasks, parsed.dur, w0, Math.max(w1, w0), pref, ign);
+    for (const start of choices) results.push({ date, start, dur: parsed.dur, exact: parsed.exact != null && start === parsed.exact, preferred: start === findSlot(day.tasks, parsed.dur, w0, Math.max(w1, w0), pref, ign) });
+    // Si l'heure demandée précisément est libre, on la place en premier
+    if (parsed.exact != null && !results.find(r => r.start === parsed.exact) && !busy(day.tasks, ign).some(([s, e]) => parsed.exact < e && parsed.exact + parsed.dur > s) && parsed.exact + parsed.dur <= 1440) results.unshift({ date, start: parsed.exact, dur: parsed.dur, exact: true, preferred: true });
+  }
+  return results.slice(0, 3);
+}
+
+// ---------- Rattrapage ----------
+// À la première ouverture d'un nouveau jour : les tâches importantes non faites de la veille sont replanifiées
+export function runCatchup() {
+  const s = S(); const t = today();
+  if (s.lastCatchup === t) return null;
+  const y = addDays(t, -1), yd = s.days[y];
+  const moved = [], dropped = [];
+  if (yd) {
+    const today_ = getDay(t);
+    for (const task of yd.tasks.filter(x => !x.done && x.kind !== 'catch')) {
+      const important = task.imp && !['tiktok', 'insta'].includes(task.tag) && task.yt !== 6;
+      if (!important) { if (!['meal', 'wake', 'phone', 'bed'].includes(task.tag) && task.type !== 'meal' && !task.subs && task.tag !== 'tiktok') dropped.push({ title: task.title, type: task.type, dur: task.dur }); continue; }
+      const sl = findSlot(today_.tasks, Math.min(task.dur, 120), Math.max(S().settings.wake, Math.ceil((nowMin() + 5) / 5) * 5), H(22), PREFER[task.type] ?? H(16), true);
+      if (sl == null) { dropped.push({ title: task.title, type: task.type, dur: task.dur }); continue; }
+      const copy = { ...task, id: uid(), start: sl, dur: Math.min(task.dur, 120), done: false, doneAt: null, xp: 0, kind: 'manual', title: task.title.includes('(rattrapage)') ? task.title : task.title + ' (rattrapage)', note: 'Pas fait hier, repris aujourd\'hui' };
+      update(st => { st.days[t].tasks.push(copy); st.days[t].tasks.sort((a, b) => a.start - b.start); }, { silent: true });
+      moved.push({ title: task.title, type: task.type, start: sl });
+    }
+  }
+  update(st => { st.lastCatchup = t; });
+  return moved.length || dropped.length ? { moved, dropped } : null;
+}
+
+// ---------- Séries ----------
+export const DAY_OK = 0.6;
+export function streakOverall() {
+  const s = S(); let n = 0; const t = today();
+  for (let i = 0; i < 400; i++) {
+    const d = addDays(t, -i); if (daysBetween(s.createdAt, d) < 0) break;
+    const st = dayStats(s.days[d]);
+    if (st.total && st.pct >= DAY_OK) n++; else if (i === 0) continue; else break;
+  }
+  return n;
+}
+export function streakNet(net) {
+  const s = S(); const t = today(); let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = addDays(t, -i); if (daysBetween(s.createdAt, d) < 0) break;
+    if (net === 'insta' && epochDay(d) % 3 !== 0) continue;
+    const day = s.days[d];
+    const tasks = (day ? day.tasks : []).filter(x => x.tag === net || (net === 'tiktok' && x.tag === 'tiktok'));
+    const due = net === 'insta' ? epochDay(d) % 3 === 0 : true;
+    const okDay = day && tasks.length && tasks.every(x => x.done);
+    if (due && okDay) n++; else if (due && i === 0) continue; else if (due) break;
+  }
+  return n;
+}
+export function streakYoutube() { // semaines consécutives avec une vidéo publiée
+  const s = S(); const pubs = s.videos.filter(v => v.publishedAt).map(v => weekStart(dstr(new Date(v.publishedAt))));
+  const set = new Set(pubs); let n = 0; let w = weekStart(today());
+  if (!set.has(w)) w = addDays(w, -7);
+  while (set.has(w)) { n++; w = addDays(w, -7); }
+  return n;
+}
+
+// ---------- Stats globales / badges ----------
+export function globalStats() {
+  const s = S(); const o = { tasksDone: 0, sports: 0, tiktoks: 0, instas: 0, edited: 0, published: 0, cycles: s.focus.cycles, challenges: 0, resisted: s.counters.resisted, earlyNights: 0, bestStreak: s.bestStreak };
+  for (const d of Object.values(s.days)) for (const t of d.tasks) if (t.done) { o.tasksDone++; if (t.tag === 'sport') o.sports++; if (t.tag === 'tiktok') o.tiktoks++; if (t.tag === 'insta') o.instas++; }
+  o.workouts = s.workoutsDone || 0; o.sports = Math.max(o.sports, o.workouts);
+  o.edited = s.videos.filter(v => v.editedAt || v.publishedAt).length;
+  o.published = s.videos.filter(v => v.publishedAt).length;
+  o.challenges = Object.values(s.challenges).filter(c => c.done).length;
+  for (const v of Object.values(s.sleep)) if (v.bed != null && v.bed <= 30 && v.bed >= -120) o.earlyNights++;
+  return o;
+}
+export function checkProgress() {
+  const s = S(); const gs = globalStats(); const ov = streakOverall();
+  const newly = []; const levelBefore = levelOf(s.xp);
+  update(st => {
+    st.bestStreak = Math.max(st.bestStreak, ov); gs.bestStreak = st.bestStreak;
+    for (const b of BADGES) if (!st.badges[b.id] && b.val(gs) >= b.goal) { st.badges[b.id] = Date.now(); newly.push(b); st.xp += 30; }
+  }, { silent: true });
+  return { newBadges: newly, levelBefore, levelAfter: levelOf(S().xp) };
+}
+
+// ---------- Semaine ----------
+export function weekData(startDate) {
+  const s = S(); const days = [];
+  const minutes = {}; let done = 0, total = 0, sport = 0, edit = 0, tiktok = 0, insta = 0;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(startDate, i); const d = s.days[date];
+    const byType = {}; let dn = 0, tt = 0;
+    if (d) for (const t of d.tasks) { tt++; if (t.done) { dn++; byType[t.type] = (byType[t.type] || 0) + t.dur; minutes[t.type] = (minutes[t.type] || 0) + t.dur; if (t.tag === 'sport') sport++; if (t.tag === 'montage' || (t.type === 'edit' && t.dur >= 60)) edit += t.dur; if (t.tag === 'tiktok') tiktok++; if (t.tag === 'insta') insta++; } }
+    days.push({ date, type: d?.type || null, done: dn, total: tt, byType, exists: !!d });
+    done += dn; total += tt;
+  }
+  return { days, minutes, done, total, pct: total ? done / total : 0, sport, editH: edit / 60, tiktok, insta };
+}
+export { TYPES, WORKOUTS };
+
+// ---------- Défi du jour ----------
+import { CHALLENGES } from './data.js';
+import { seeded } from './util.js';
+export function getChallenge(date = today()) {
+  if (!S().challenges[date]) { const idx = Math.floor(seeded(date)() * CHALLENGES.length); update(st => { st.challenges[date] = { idx, done: false, reroll: false }; }, { silent: true }); }
+  const c = S().challenges[date]; return { ...c, def: CHALLENGES[c.idx] };
+}
+export function rerollChallenge(date = today()) { update(st => { const c = st.challenges[date]; if (!c || c.reroll || c.done) return; c.idx = (c.idx + 1 + Math.floor(Math.random() * 6)) % CHALLENGES.length; c.reroll = true; }); }
+export function completeChallenge(date = today()) { let ok = false; update(st => { const c = st.challenges[date]; if (c && !c.done) { c.done = true; st.xp += 25; ok = true; } }); return ok; }
+
+// ---------- Sommeil ----------
+export function logSleep(kind) {
+  const now = Math.round(nowMin()); const t = today();
+  update(st => {
+    if (kind === 'wake') { (st.sleep[t] = st.sleep[t] || {}).wake = now; }
+    else { let key = t, bed = now; if (now >= 720) { key = addDays(t, 1); bed = now - 1440; } (st.sleep[key] = st.sleep[key] || {}).bed = bed; }
+  });
+}
+export function lastPublishedDays() {
+  const s = S(); const pubs = s.videos.filter(v => v.publishedAt).map(v => dstr(new Date(v.publishedAt)));
+  const last = [...pubs, s.lastPublished].filter(Boolean).sort().pop();
+  return last ? daysBetween(last, today()) : null;
+}
+export function goalDone(id) { return false; }
+
+// Recrée les programmes des jours à venir (garde les tâches manuelles et les jours déjà entamés)
+export function regenerateFuture() {
+  const t = today();
+  update(st => {
+    for (const date of Object.keys(st.days)) {
+      if (daysBetween(t, date) <= 0) continue;
+      const d = st.days[date]; if (d.tasks.some(x => x.done)) continue;
+      const manual = d.tasks.filter(x => x.kind === 'manual');
+      d.tasks = generatePlan(date, d.type, d.travel);
+      for (const m of manual) { const s = findSlot(d.tasks, m.dur, 300, 1440, m.start, true); if (s != null) m.start = s; d.tasks.push(m); }
+      d.tasks.sort((a, b) => a.start - b.start);
+    }
+  });
+}

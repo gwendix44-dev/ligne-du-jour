@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ligne du jour</title>
+<meta name="theme-color" content="#FFF8EC">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Ton emploi du temps du quotidien : tickets à cocher, rappels, assistante vocale.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<div class="boot" aria-hidden="true"><svg viewBox="0 0 150 70"><rect x="6" y="64" width="138" height="4" rx="2" fill="#8E7FA3"/><rect x="18" y="26" width="76" height="30" rx="10" fill="#FF6B5B"/><rect x="88" y="14" width="40" height="42" rx="10" fill="#8B5CF6"/><rect x="98" y="22" width="20" height="14" rx="5" fill="#fff"/><circle cx="36" cy="58" r="8" fill="#2B1B3F"/><circle cx="76" cy="58" r="8" fill="#2B1B3F"/><circle cx="112" cy="58" r="8" fill="#2B1B3F"/></svg></div>
+<div id="app"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<noscript>Cette appli a besoin de JavaScript.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>
