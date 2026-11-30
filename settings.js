@@ -8,7 +8,7 @@ import { permission, askPermission, scheduleReminders, supported, notifyNow } fr
 import { loadVoices, voiceList, bestVoice, speak, respond, canSpeak, stopSpeaking } from './voice.js';
 import { applyMotionPrefs, sfx, buzz } from './fx.js';
 import { changed, navigate } from './sheets.js';
-import { regenerateFuture } from './engine.js';
+import { regenerateFuture, importSchedule } from './engine.js';
 
 export function applyColors() {
   const r = document.documentElement.style;
@@ -96,6 +96,9 @@ export function renderSettings(root, ctx) {
 
   // Objectifs
   const lastPub = h('input', { class: 'input', type: 'date', value: s.lastPublished || '' }); lastPub.onchange = () => { update(x => { x.lastPublished = lastPub.value || null; }); };
+  const imp = h('textarea', { class: 'input', rows: 6, placeholder: '2026-12-06 16:09-19:14 | Paris Montparnasse → Nantes', 'aria-label': 'Planning à importer', style: { height: 'auto', fontSize: '14px' } });
+  root.append(I(card('Importer mon planning de travail', 'calendar', h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Colle une mission par ligne : date, heures de début et de fin, puis | et une note. Elles sont ajoutées comme « Travail ».'), imp,
+    h('button', { class: 'btn block', onclick: () => { const r = importSchedule(imp.value); changed(); if (r.n) imp.value = ''; toast(r.n || r.skipped || r.errors.length ? `${r.n} mission${r.n > 1 ? 's' : ''} ajoutée${r.n > 1 ? 's' : ''}${r.skipped ? `, ${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''} ou passée${r.skipped > 1 ? 's' : ''}` : ''}${r.errors.length ? `, ligne${r.errors.length > 1 ? 's' : ''} ${r.errors.join(', ')} illisible${r.errors.length > 1 ? 's' : ''}` : ''}` : 'Rien à importer', { icon: r.n ? 'check' : 'info' }); }, html: `${icon('check')} Importer` }))));
   root.append(I(card('Calendrier de l\'avent', 'sparkle', toggle('Avent Instagram (1er au 24 décembre)', 'Un post par compte chaque jour, créé la veille. Si demain tu voyages, tu les programmes la veille.', st.advent !== false, v => { save(x => { x.advent = v; }); }), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Les comptes sont ceux nommés dans « Profil et rythme » (par défaut Train et Avion).'))));
   root.append(I(card('Chaîne YouTube', 'youtube', h('div', { class: 'field' }, h('label', {}, 'Dernière vidéo publiée (avant l\'appli)'), lastPub), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Sert à te prévenir quand ça fait plus de 7 jours.'))));
 

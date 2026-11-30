@@ -575,7 +575,7 @@ export function addFixedEvent(date, ev) {
     for (const o of hit) {
       if (t.type === 'meal' && o.type === 'meal') { moved.push({ title: o.title, removed: true }); continue; }
       let w0 = o.type === 'meal' ? H(11) + 30 : Math.max(H(6), S().settings.wake + 30), w1 = o.type === 'meal' ? H(21) + 30 : H(23);
-      if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title) || o.tag === 'sport')) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
+      if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title))) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
       if (o.net) w0 = Math.max(w0, H(12));
       if (date === today()) w0 = Math.max(w0, r5(nowMin()));
       const ns = findSlot(d.tasks, o.dur, w0, w1, o.start, true);
@@ -610,4 +610,19 @@ export function resolveDate(v) {
   const names = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const i = names.findIndex(n => t.includes(n)); if (i >= 0) { for (let k = 1; k <= 7; k++) { const d = addDays(today(), k); if (dow(d) === i) return d; } }
   return today();
+}
+
+// Import d'un planning de travail : une ligne par mission « AAAA-MM-JJ HH:MM-HH:MM | note »
+export function importSchedule(text) {
+  let n = 0, skipped = 0; const errors = [];
+  String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach((line, i) => {
+    const m = line.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2})[:h](\d{2})\s*[-–>]+\s*(\d{1,2})[:h](\d{2})\s*(?:\|\s*(.*))?$/);
+    if (!m) { errors.push(i + 1); return; }
+    const date = m[1], start = +m[2] * 60 + +m[3], end = +m[4] * 60 + +m[5];
+    if (end <= start || daysBetween(today(), date) < 0) { skipped++; return; }
+    const d = getDay(date);
+    if (d && d.tasks.some(t => t.type === 'work' && t.start === start && t.dur === end - start)) { skipped++; return; }
+    addFixedEvent(date, { title: 'Travail', type: 'work', start, dur: end - start, note: m[6] || '' }); n++;
+  });
+  return { n, skipped, errors };
 }
