@@ -4,8 +4,9 @@ import { icon } from './art.js';
 import { applyMotionPrefs, setupSprings, vt, reduced } from './fx.js';
 import { registerSW, scheduleReminders } from './notify.js';
 import { openAssistant, setHooks } from './voice.js';
-import { runCatchup, getDay, checkProgress, ensureAdvent, regenerateFuture } from './engine.js';
+import { runCatchup, getDay, checkProgress, ensureAdvent, regenerateFuture, importSchedule } from './engine.js';
 import { today } from './util.js';
+import { WORK_V, WORK_TEXT } from './work.js';
 import { openAdd, openCatchup, openTempted } from './sheets.js';
 import { openFocus, openWorkout } from './timer.js';
 import { renderToday } from './today.js';
@@ -69,6 +70,7 @@ function startAssistantHooks() {
 
 function afterStart() {
   if (S().planV !== 5) { regenerateFuture(); update(st => { st.planV = 5; }, { silent: true }); }
+  if (S().workV !== WORK_V) { importSchedule(WORK_TEXT); update(st => { st.workV = WORK_V; }, { silent: true }); }
   ensureAdvent();
   const info = runCatchup();
   if (info && info.moved && info.moved.length) setTimeout(() => openCatchup(info), 900);
