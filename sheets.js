@@ -104,7 +104,7 @@ export function openTaskEditor(date, id) {
       const step = n => { draft.dur = Math.max(5, Math.min(480, draft.dur + n)); dur.textContent = fmtDur(draft.dur); check(); };
       const note = h('textarea', { class: 'input', placeholder: 'Note (facultatif)' }); note.value = draft.note; note.oninput = () => draft.note = note.value;
       const shift = n => { draft.start = Math.max(0, Math.min(1440 - draft.dur, draft.start + n)); time.value = fmt(draft.start); check(); buzz(8); };
-      const other = () => { const rest = d.tasks.filter(x => x.id !== id); const ch = slotChoices(rest, draft.dur, Math.max(6 * 60, S().settings.wake), 1440, draft.start, true).filter(s => Math.abs(s - draft.start) >= 5); if (!ch.length) return toast('Aucun autre créneau libre', { icon: 'info' }); draft.start = ch.sort((a, b) => Math.abs(a - draft.start) - Math.abs(b - draft.start))[0]; time.value = fmt(draft.start); check(); sfx.pop(); };
+      const other = () => { const rest = d.tasks.filter(x => x.id !== id); const ch = slotChoices(rest, draft.dur, Math.max(6 * 60, S().settings.wake), 1440, draft.start, true, draft.type).filter(s => Math.abs(s - draft.start) >= 5); if (!ch.length) return toast('Aucun autre créneau libre', { icon: 'info' }); draft.start = ch.sort((a, b) => Math.abs(a - draft.start) - Math.abs(b - draft.start))[0]; time.value = fmt(draft.start); check(); sfx.pop(); };
       inner.append(
         h('div', { class: 'field' }, h('label', {}, 'Titre'), title),
         h('div', { class: 'field' }, h('label', {}, 'Type'), typeGrid(draft.type, k => draft.type = k)),

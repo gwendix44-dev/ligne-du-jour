@@ -12,7 +12,11 @@ function busy(tasks, ignorePassive) {
   return tasks.filter(t => !(ignorePassive && t.passive && !t.block)).map(t => [t.start, t.start + t.dur]).sort((a, b) => a[0] - b[0]);
 }
 // Trouve le meilleur début pour une tâche de durée dur dans [w0,w1], le plus proche de "prefer"
-export function findSlot(tasks, dur, w0, w1, prefer, ignorePassive = false) {
+// Séance de sport : jamais dans les 90 min après un repas
+const sportBad = (tasks, s) => tasks.some(m => m.type === 'meal' && m.start + m.dur > s - 90 && m.start <= s);
+export const heavyDay = day => !!day && (day.type === 'travel' || day.tasks.some(t => (t.type === 'work' || t.tag === 'train') && t.dur >= 150));
+export function findSlot(tasks, dur, w0, w1, prefer, ignorePassive = false, ty = '') {
+  if (ty === 'sport') { const c = slotChoices(tasks, dur, w0, w1, prefer, ignorePassive, ty); return c.length ? c.reduce((a, b) => Math.abs(b - prefer) < Math.abs(a - prefer) ? b : a) : null; }
   const b = busy(tasks, ignorePassive);
   const gaps = []; let cur = w0;
   for (const [s, e] of b) { if (e <= cur) continue; if (s > cur) gaps.push([cur, Math.min(s, w1)]); cur = Math.max(cur, e); if (cur >= w1) break; }
@@ -28,7 +32,14 @@ export function findSlot(tasks, dur, w0, w1, prefer, ignorePassive = false) {
   return best ? best.start : null;
 }
 // Plusieurs propositions (tôt / proche de la préférence / tard)
-export function slotChoices(tasks, dur, w0, w1, prefer, ignorePassive = false) {
+export function slotChoices(tasks, dur, w0, w1, prefer, ignorePassive = false, ty = '') {
+  if (ty === 'sport') {
+    const bs = busy(tasks, ignorePassive), res = [];
+    for (let st0 = Math.ceil(w0 / 5) * 5; st0 + dur <= w1; st0 += 5) if (!bs.some(([a, e]) => st0 < e && st0 + dur > a) && !sportBad(tasks, st0)) res.push(st0);
+    if (!res.length) return [];
+    const near = res.reduce((a, b) => Math.abs(b - prefer) < Math.abs(a - prefer) ? b : a);
+    return [...new Set([near, res[0], res[res.length - 1]])].sort((a, b) => a - b);
+  }
   const out = new Set();
   const b = busy(tasks, ignorePassive); const gaps = []; let cur = w0;
   for (const [s, e] of b) { if (e <= cur) continue; if (s > cur) gaps.push([cur, Math.min(s, w1)]); cur = Math.max(cur, e); if (cur >= w1) break; }
@@ -123,7 +134,6 @@ export function generatePlan(date, type, travel) {
   const trWins = type === 'travel' && travel ? [[morningEnd + 10, travel.dep - 75], [travel.arr + 30, H(21)]].filter(([a, b]) => b - a >= 20) : [];
   if (trWins.length) {
     const fill = (title, ty, dur, opts, pref) => { for (const [a, b] of trWins) { const s = findSlot(tasks, dur, a, b, pref); if (s != null) { add(mk(title, ty, s, dur, opts)); return true; } } return false; };
-    if (st.sportDays.includes(day)) fill('Séance : ' + SPORT_TITLES[sIdx], 'sport', D.sport, { note: 'Poids du corps, après le voyage', tag: 'sport', imp: true, workout: 'ABCD'[sIdx] }, H(17));
     fill('Bloc projets', 'project', D.projet, { note: 'Appli, chaîne ou anglais : un seul sujet', imp: true, tag: 'project' }, H(18));
     fill('Tri des photos du voyage', 'edit', 30, { note: 'Pas de montage lourd, juste du tri', tag: 'sort' }, H(19));
   }
@@ -210,7 +220,9 @@ export function addTask(date, task) {
   update(st => {
     const d = st.days[date];
     t = mk(task.title, task.type, task.start, task.dur, { kind: 'manual', note: task.note || '', imp: !!task.imp, ...(task.extra || {}) });
-    d.tasks.push(t); d.tasks.sort((a, b) => a.start - b.start);
+    d.tasks.push(t);
+    if (t.type === 'sport' && t.start >= H(11) && t.dur >= 15 && !d.tasks.some(x => x.tag === 'shower' && x.start >= t.start)) { const sh = findSlot(d.tasks, 15, t.start + t.dur, t.start + t.dur + 45, t.start + t.dur); if (sh != null) d.tasks.push(mk('Douche après la séance', 'morning', sh, 15, { kind: 'manual', tag: 'shower', note: 'Pas de douche avant le sport' })); }
+    d.tasks.sort((a, b) => a.start - b.start);
   });
   return t;
 }
@@ -298,14 +310,15 @@ export function suggestSlots(parsed, { fromDate = today(), maxDays = 8 } = {}) {
     const date = addDays(startDate, i);
     if (daysBetween(today(), date) < 0) continue;
     const day = getDay(date); if (!day) continue;
+    if (parsed.type === 'sport' && heavyDay(day)) continue;
     let w0 = Math.max(H(6), S().settings.wake), w1 = H(23);
     let pref = PREFER[parsed.type] ?? H(15);
     if (parsed.part && PARTS[parsed.part]) { [w0, w1, pref] = PARTS[parsed.part]; w0 = Math.max(w0, 0); }
     if (parsed.exact != null) { w0 = Math.max(w0 - 120, 0); w1 = Math.min(parsed.exact + 180, 1440); pref = parsed.exact; }
     if (date === today()) w0 = Math.max(w0, Math.ceil((nowMin() + 5) / 5) * 5);
     const ign = ['social', 'project', 'edit'].includes(parsed.type);
-    const choices = slotChoices(day.tasks, parsed.dur, w0, Math.max(w1, w0), pref, ign);
-    for (const start of choices) results.push({ date, start, dur: parsed.dur, exact: parsed.exact != null && start === parsed.exact, preferred: start === findSlot(day.tasks, parsed.dur, w0, Math.max(w1, w0), pref, ign) });
+    const choices = slotChoices(day.tasks, parsed.dur, w0, Math.max(w1, w0), pref, ign, parsed.type);
+    for (const start of choices) results.push({ date, start, dur: parsed.dur, exact: parsed.exact != null && start === parsed.exact, preferred: start === findSlot(day.tasks, parsed.dur, w0, Math.max(w1, w0), pref, ign, parsed.type) });
     // Si l'heure demandée précisément est libre, on la place en premier
     if (parsed.exact != null && !results.find(r => r.start === parsed.exact) && !busy(day.tasks, ign).some(([s, e]) => parsed.exact < e && parsed.exact + parsed.dur > s) && parsed.exact + parsed.dur <= 1440) results.unshift({ date, start: parsed.exact, dur: parsed.dur, exact: true, preferred: true });
   }
@@ -574,6 +587,8 @@ function placeFixed(d, t, date) {
     if (t.type === 'meal' && o.type === 'meal') { moved.push({ title: o.title, removed: true }); continue; }
     let w0 = o.type === 'meal' ? H(11) + 30 : Math.max(H(6), S().settings.wake + 30), w1 = o.type === 'meal' ? H(21) + 30 : H(23);
     if (o.start < H(11) && (o.type === 'morning' || /^Petit-déj/.test(o.title))) { w0 = Math.max(H(5), S().settings.wake - 60); w1 = s0; }
+    if (o.type === 'sport') { w0 = Math.max(H(5), S().settings.wake - 60); w1 = Math.min(s0, H(11)); }
+    if (/^Dîner/.test(o.title)) { w0 = Math.max(H(18), e0); w1 = H(22) + 30; }
     if (/^Goûter/.test(o.title)) { w0 = H(15); w1 = H(18); }
     if (o.net) w0 = Math.max(w0, H(12));
     if (date === today()) w0 = Math.max(w0, r5(nowMin()));
