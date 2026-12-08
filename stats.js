@@ -7,15 +7,16 @@ import { weekData, globalStats, streakOverall, streakNet, streakYoutube, dayStat
 import { today, addDays, weekStart, pd, MONTHS, DAYS_S, fmt, fmtDur, daysBetween } from './util.js';
 import { openBilan, navigate, changed } from './sheets.js';
 import { springAnim, sfx, buzz } from './fx.js';
+import { renderCorps } from './soins.js';
 
 export function renderStats(root, ctx) {
   root.className = 'screen stats' + (ctx.enter ? ' enter' : ''); root.innerHTML = '';
   let idx = 0; const I = el => { el.style.setProperty('--i', idx++); return el; };
   const sub = ctx.sub || 'week';
-  root.append(I(h('header', { class: 'top' }, h('div', { class: 'who' }, h('div', {}, h('div', { class: 'kicker' }, 'Ta progression'), h('h1', {}, sub === 'week' ? 'Statistiques' : sub === 'sleep' ? 'Sommeil' : 'Niveaux'))))));
-  root.append(I(segmented([{ v: 'week', l: 'Semaine' }, { v: 'sleep', l: 'Sommeil' }, { v: 'levels', l: 'Niveaux' }], sub, v => navigate('stats', { sub: v }))));
+  root.append(I(h('header', { class: 'top' }, h('div', { class: 'who' }, h('div', {}, h('div', { class: 'kicker' }, 'Ta progression'), h('h1', {}, sub === 'week' ? 'Statistiques' : sub === 'sleep' ? 'Sommeil' : sub === 'corps' ? 'Corps' : 'Niveaux'))))));
+  root.append(I(segmented([{ v: 'week', l: 'Semaine' }, { v: 'sleep', l: 'Sommeil' }, { v: 'corps', l: 'Corps' }, { v: 'levels', l: 'Niveaux' }], sub, v => navigate('stats', { sub: v }))));
   const body = h('div', { class: 'sbody' }); root.append(I(body));
-  if (sub === 'week') week(body, ctx); else if (sub === 'sleep') sleep(body); else levels(body);
+  if (sub === 'week') week(body, ctx); else if (sub === 'sleep') sleep(body); else if (sub === 'corps') renderCorps(body); else levels(body);
 }
 
 const ring = (pct, size, stroke, color, label) => {

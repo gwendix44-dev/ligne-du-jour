@@ -1,6 +1,7 @@
 // Moteur : génération des journées, placement intelligent, séries, stats, XP
 import { S, update } from './store.js';
 import { TYPES, DEFAULT_DUR, WEEK_EDIT, BADGES, levelOf, WORKOUTS } from './data.js';
+import { hairWashToday, sugarNote, profile } from './soins.js';
 import { uid, dow, epochDay, addDays, today, nowMin, cap, weekStart, daysBetween, pd, dstr } from './util.js';
 
 const H = h => h * 60;
@@ -91,17 +92,17 @@ export function generatePlan(date, type, travel) {
   } else {
     let t0 = W;
     if (sportDay) {
-      add(mk('Séance : ' + SPORT_TITLES[sIdx], 'sport', t0, D.sport, { note: 'Poids du corps, dans ta chambre', tag: 'sport', imp: true, workout: 'ABCD'[sIdx] }));
+      add(mk('Sport', 'sport', t0, D.sport, { note: 'Juste après le réveil, avec ton appli de sport', tag: 'sport', imp: true }));
       t0 += D.sport;
     }
-    add(mk('Douche', 'morning', t0, D.douche, { note: sportDay ? 'Après la séance' : 'Réveil en douceur', tag: sportDay ? 'shower' : 'wake' }));
-    add(mk('Petit-déjeuner sans téléphone', 'meal', t0 + D.douche, D.bkf, { note: 'Pose le téléphone dans une autre pièce', tag: 'meal' }));
+    add(mk('Douche', 'morning', t0, D.douche, { note: sportDay ? 'Après le sport · soins du matin dedans' : 'Réveil en douceur · soins du matin dedans', tag: sportDay ? 'shower' : 'wake', subs: [{ label: 'Peau', ic: 'sparkle', done: false }, ...(hairWashToday(date) ? [{ label: 'Cheveux', ic: 'star', done: false }] : [])] }));
+    add(mk('Petit-déjeuner sans téléphone', 'meal', t0 + D.douche, D.bkf, { note: sugarNote(date) || 'Pose le téléphone dans une autre pièce', tag: 'meal' }));
     morningEnd = t0 + D.douche + D.bkf;
     if (!free) add(mk('Mini-routine', 'morning', morningEnd, 15, { note: "5 minutes d'étirements, un grand verre d'eau" }));
   }
   // repas : pas de déjeuner par défaut, un goûter à 16h, dîner
   if (st.lunch) { const la = Math.max(H(12) + 45, morningEnd + 90); if (!overlapsTrain(la, D.lunch)) add(mk('Déjeuner', 'meal', la, D.lunch, { tag: 'meal' })); }
-  if (!overlapsTrain(H(16), D.gouter)) add(mk('Goûter', 'meal', H(16), D.gouter, { tag: 'meal', note: 'Une pause, pas devant un écran' }));
+  if (!overlapsTrain(H(16), D.gouter)) add(mk('Goûter', 'meal', H(16), D.gouter, { tag: 'meal', note: ['jour', 'plusieurs'].includes(profile().sucre) ? 'Un fruit ou des amandes plutôt que du sucré' : 'Une pause, pas devant un écran' }));
   if (trainBlock) { const dAt = overlapsTrain(dinnerAt, D.diner) ? travel.arr + 60 : dinnerAt; add(mk('Dîner', 'meal', Math.min(dAt, H(21)), D.diner, { tag: 'meal' })); }
   else add(mk('Dîner', 'meal', dinnerAt, D.diner, { tag: 'meal' }));
 

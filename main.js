@@ -13,7 +13,8 @@ import { renderToday } from './today.js';
 import { renderPlanning } from './planning.js';
 import { renderVideos } from './videos.js';
 import { renderStats } from './stats.js';
-import { renderSettings, applyColors } from './settings.js';
+import { renderSettings, applyColors, applyTheme } from './settings.js';
+import { openQuiz, profile } from './soins.js';
 import { openOnboarding } from './onboarding.js';
 
 const TABS = [
@@ -62,14 +63,14 @@ function startAssistantHooks() {
   const cur = () => { const d = getDay(today(), false); return d && d.tasks.find(t => !t.done && t.start + t.dur > new Date().getHours() * 60 + new Date().getMinutes()); };
   setHooks({
     openTimer: mode => openFocus({ mode: mode === 'quick' ? 'quick' : 'focus', task: cur(), date: today() }),
-    openWorkout: id => { const t = (getDay(today(), false)?.tasks || []).find(x => x.workout && !x.done); openWorkout(id || t?.workout || 'A', { date: today(), taskId: t?.id }); },
+    openWorkout: () => { },
     close: () => closeAllSheets(),
   });
 
 }
 
 function afterStart() {
-  if (S().planV !== 8) { regenerateFuture(); update(st => { st.planV = 8; }, { silent: true }); }
+  if (S().planV !== 9) { regenerateFuture(); update(st => { st.planV = 9; }, { silent: true }); }
   if (S().workV !== WORK_V) { importSchedule(WORK_TEXT, { replace: true }); update(st => { st.workV = WORK_V; }, { silent: true }); }
   ensureAdvent();
   const info = runCatchup();
@@ -85,13 +86,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function boot() {
-  applyMotionPrefs(); setupSprings(); applyColors();
+  applyMotionPrefs(); setupSprings(); applyColors(); applyTheme();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyMotionPrefs);
   buildShell(); startAssistantHooks();
   const hash = location.hash.slice(1); if (RENDER[hash]) ctx = { tab: hash };
   const start = () => { afterStart(); draw(true); scheduleReminders(); };
   const b = $('.boot'); if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 500); }
-  if (!S().onboarded) { draw(false); openOnboarding(() => { start(); }); } else start();
+  const quizLater = () => { if (!profile().done && !S().quizAsked) { update(st => { st.quizAsked = true; }, { silent: true }); setTimeout(() => openQuiz(), 1200); } };
+  if (!S().onboarded) { draw(false); openOnboarding(() => { start(); quizLater(); }); } else { start(); quizLater(); }
   registerSW();
   // minuit passé : nouveau jour
   let lastDay = today(); setInterval(() => { if (today() !== lastDay) { lastDay = today(); afterStart(); draw(false); } }, 30000);

@@ -1,0 +1,61 @@
+/* ============================================================
+   THÈME « AUBE » : surcharge du design system (clair + sombre)
+   ============================================================ */
+@font-face{font-family:"Fraunces";src:url("fraunces.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Plus Jakarta Sans";src:url("jakarta.woff2") format("woff2");font-weight:200 800;font-display:swap}
+:root{
+  --bg:#F7F2EA; --bg-2:#EFE6D8; --paper:#FFFFFF; --line:#E8DFD2;
+  --ink:#1B1F3B; --ink-2:#4A4E6D; --ink-3:#646882; --shadow-ink:27 31 59;
+  --c-morning:#F2A516; --c-meal:#2EA66A; --c-sport:#E8461F; --c-edit:#6D5BE0;
+  --c-social:#E0457B; --c-project:#3B63D6; --c-walk:#0E9F8E; --c-tidy:#E8832A;
+  --c-chill:#4F55D6; --c-night:#5A9FD4; --c-travel:#2B9BC9; --c-busy:#6F7C97; --c-work:#9A6B34;
+  --aube-a:#E8461F; --aube-b:#FFB020; --on-aube:#1B1F3B;
+  --f-display:"Plus Jakarta Sans",system-ui,sans-serif; --f-body:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --f-serif:"Fraunces",Georgia,serif;
+}
+[data-theme=dark]{
+  --bg:#0E1020; --bg-2:#1B1F3B; --paper:#181B33; --line:#2A2E52;
+  --ink:#F4F1FA; --ink-2:#C4C7E0; --ink-3:#A3A7C4; --shadow-ink:0 0 0;
+}
+[data-t]{
+  --c-soft:color-mix(in oklab,var(--c) 14%,var(--paper));
+  --c-mid:color-mix(in oklab,var(--c) 34%,var(--paper));
+  --c-ink:color-mix(in oklab,var(--c) 45%,var(--ink));
+}
+html{color-scheme:light}[data-theme=dark]{color-scheme:dark}
+h1,h2,.rl b,.bigring b{font-family:var(--f-serif);font-weight:700;letter-spacing:-.015em}
+h3,h4{font-weight:700}
+body::before{background:
+  radial-gradient(60vmax 60vmax at 105% -12%,color-mix(in oklab,var(--aube-b) 34%,transparent),transparent 60%),
+  radial-gradient(48vmax 48vmax at -18% 40%,color-mix(in oklab,var(--aube-a) 11%,transparent),transparent 62%)}
+[data-theme=dark] body::before{background:
+  radial-gradient(60vmax 60vmax at 105% -12%,color-mix(in oklab,var(--aube-a) 24%,transparent),transparent 60%),
+  radial-gradient(48vmax 48vmax at -18% 40%,color-mix(in oklab,var(--c-edit) 20%,transparent),transparent 62%)}
+.nav{background:color-mix(in oklab,var(--paper) 88%,transparent)}
+.orb{background:linear-gradient(135deg,var(--aube-a),var(--aube-b));color:var(--on-aube);box-shadow:0 14px 26px -8px rgb(var(--shadow-ink)/.5),0 0 0 6px var(--bg)}
+.orb::before{display:none}
+.btn,.chip[aria-pressed=true],.ass-switch .chip.on{background:var(--ink);color:var(--bg)}
+.btn.soft,.btn.ghost{color:var(--ink)}
+.toast{background:var(--ink);color:var(--bg)}
+.punch{transition:background .3s,transform .2s}
+.tk.done .punch{background:linear-gradient(135deg,var(--aube-a),var(--aube-b));color:var(--on-aube)}
+.rails .sky{background:linear-gradient(#FFE0B8,#FFF2DC)}
+[data-theme=dark] .rails .sky{background:linear-gradient(#262A55,#3A2F55)}
+[data-theme=dark] .rails .ground{background:color-mix(in oklab,var(--c-meal) 25%,var(--paper))}
+[data-theme=dark] .ass-orb .core{background:var(--paper)}
+[data-theme=dark] .switch i{background:var(--ink)}
+[data-theme=dark] .floatxp{text-shadow:none}
+/* Nouveaux écrans : quiz, fiches, suivi du corps */
+.quizbody{display:grid;gap:10px;padding-bottom:20px}
+.qprog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.qprog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--aube-a),var(--aube-b));transition:width .4s var(--spring-soft)}
+.qopt{min-height:54px;padding:12px 16px;border-radius:18px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--line);text-align:left;font:700 16px var(--f-display);transition:transform var(--t-fast),box-shadow var(--t-fast)}
+.qopt:active{transform:scale(.97)}.qopt.on{box-shadow:inset 0 0 0 3px var(--aube-a)}
+.soinsbody{display:grid;gap:14px;margin-top:14px;padding-bottom:24px}
+.soinsbody ol,.soinsbody ul{margin:8px 0 0;padding-left:20px;display:grid;gap:8px;line-height:1.45}
+.photogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:12px}
+.photogrid figure{margin:0;position:relative;border-radius:16px;overflow:hidden;background:var(--bg-2)}
+.photogrid img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+.photogrid figcaption{position:absolute;left:6px;bottom:6px;font:700 11px var(--f-display);padding:2px 8px;border-radius:99px;background:var(--paper);color:var(--ink)}
+.photogrid .iconbtn{position:absolute;right:4px;top:4px;width:36px;height:36px}
+@media (prefers-reduced-motion:reduce){.qprog i{transition:none}}
+.photogrid>p{grid-column:1/-1;margin:0}

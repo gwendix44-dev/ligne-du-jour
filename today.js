@@ -7,7 +7,8 @@ import { getDay, dayStats, toggleTask, toggleSub, checkProgress, undoAdapt, stre
 import { today, nowMin, fmt, fmtDur, addDays, longDate, cap, greeting, dow, daysBetween, pd } from './util.js';
 import { confetti, fireworks, sfx, buzz, springAnim, typeColors, flip, reduced, vt } from './fx.js';
 import { openAdd, openTaskEditor, openDayType, openTempted, openWorkoutPicker, openBilan, openGapFiller, changed, navigate } from './sheets.js';
-import { openFocus, openWorkout } from './timer.js';
+import { openFocus } from './timer.js';
+import { openSoins, addWater } from './soins.js';
 
 let ticker = null;
 
@@ -141,15 +142,14 @@ export function ticket(t, date, { current = false, past = false, isNew = false, 
   const body = h('div', { class: 'body' }, h('div', { class: 'ttl' }, h('span', { class: 'ico' }, ic), h('span', { class: 't' }, t.title)), t.note ? h('div', { class: 'note' }, t.note) : null);
   if (t.subs) {
     const line = h('div', { class: 'chipline' });
-    t.subs.forEach((sb, i) => { const m = h('button', { class: 'mini' + (sb.done ? ' on' : ''), 'aria-pressed': String(sb.done), onclick: e => { e.stopPropagation(); const r = toggleSub(date, t.id, i); m.classList.toggle('on', getDay(date).tasks.find(x => x.id === t.id).subs[i].done); sfx.pop(); buzz(10); if (r) { tk.classList.toggle('done', r.done); tk.classList.add('pop', 'squish'); setTimeout(() => tk.classList.remove('pop', 'squish'), 700); onToggle && onToggle(r, tk, e); } else onToggle && onToggle({ done: false, t }, tk, null), 0; } }, h('span', { html: icon('insta') }), sb.label, sb.done ? h('span', { html: icon('check') }) : null); line.append(m); });
+    t.subs.forEach((sb, i) => { const m = h('button', { class: 'mini' + (sb.done ? ' on' : ''), 'aria-pressed': String(sb.done), onclick: e => { e.stopPropagation(); const r = toggleSub(date, t.id, i); m.classList.toggle('on', getDay(date).tasks.find(x => x.id === t.id).subs[i].done); sfx.pop(); buzz(10); if (r) { tk.classList.toggle('done', r.done); tk.classList.add('pop', 'squish'); setTimeout(() => tk.classList.remove('pop', 'squish'), 700); onToggle && onToggle(r, tk, e); } else onToggle && onToggle({ done: false, t }, tk, null), 0; } }, h('span', { html: icon(sb.ic || 'insta') }), sb.label, sb.done ? h('span', { html: icon('check') }) : null); line.append(m); });
     body.append(line);
   }
   if (current && !t.done) {
     const left = Math.max(0, Math.round(t.start + t.dur - nowMin()));
     live.append(h('span', { class: 'left' }, `Encore ${fmtDur(left)}`),
       h('button', { class: 'btn g', onclick: e => { e.stopPropagation(); openFocus({ mode: 'quick', task: t, date }); } }, 'Juste 2 min'),
-      t.workout ? h('button', { class: 'btn', onclick: e => { e.stopPropagation(); openWorkout(t.workout, { date, taskId: t.id }); } }, 'Séance guidée')
-        : ['edit', 'project'].includes(t.type) ? h('button', { class: 'btn', onclick: e => { e.stopPropagation(); openFocus({ mode: 'focus', task: t, date }); } }, '25 min focus') : null);
+      ['edit', 'project'].includes(t.type) ? h('button', { class: 'btn', onclick: e => { e.stopPropagation(); openFocus({ mode: 'focus', task: t, date }); } }, '25 min focus') : null);
     body.append(live);
   }
   const ticketEl = h('div', { class: 'ticket', role: 'button', tabindex: 0, 'aria-label': `${t.title}, ${fmt(t.start)}`, onclick: () => openTaskEditor(date, t.id), onkeydown: e => { if (e.key === 'Enter') openTaskEditor(date, t.id); } },
@@ -228,9 +228,9 @@ function buildChallenge() {
 // ---------- Colonne latérale : sport, sommeil, séries ----------
 function buildSide(d, date, isToday) {
   const out = [];
-  const sp = d.tasks.find(t => t.workout && !t.done) || d.tasks.find(t => t.tag === 'sport' && !t.done);
-  out.push(h('section', { class: 'card sidecard', 'data-t': 'sport' }, h('div', { class: 'row' }, h('span', { class: 'bub', html: icon('dumbbell') }), h('div', { class: 'grow' }, h('h3', {}, sp ? sp.title.replace('Séance : ', '') : 'Séance libre'), h('p', { class: 'muted', style: { fontSize: '13.5px', fontWeight: 600 } }, sp ? `${fmt(sp.start)} · 30 min · poids du corps` : '30 minutes dans ta chambre, sans matériel'))),
-    h('button', { class: 'btn soft block', style: { marginTop: '12px' }, onclick: () => sp && sp.workout ? openWorkout(sp.workout, { date, taskId: sp.id }) : openWorkoutPicker(date, sp?.id), html: `${icon('play')} Lancer une séance` })));
+  const wat = ((S().body || {}).water || {})[today()] || 0;
+  out.push(h('section', { class: 'card sidecard', 'data-t': 'meal' }, h('div', { class: 'row' }, h('span', { class: 'bub', html: icon('sparkle') }), h('div', { class: 'grow' }, h('h3', {}, 'Corps et soins'), h('p', { class: 'muted', style: { fontSize: '13.5px', fontWeight: 600 } }, `Eau : ${wat}/8 verres · peau, cheveux, alimentation`))),
+    h('div', { class: 'row', style: { marginTop: '12px' } }, h('button', { class: 'btn soft sm grow', onclick: () => { addWater(1); sfx.pop(); buzz(10); changed(); }, html: `${icon('plus')} Un verre d'eau` }), h('button', { class: 'btn soft sm grow', onclick: () => openSoins(), html: `${icon('bulb')} Mes fiches` }))));
   if (isToday) {
     const sl = S().sleep[today()] || {}; const n = nowMin();
     out.push(h('section', { class: 'card sidecard', 'data-t': 'night' }, h('div', { class: 'row' }, h('span', { class: 'bub', html: icon('bed') }), h('div', { class: 'grow' }, h('h3', {}, 'Sommeil'), h('p', { class: 'muted', style: { fontSize: '13.5px', fontWeight: 600 } }, sl.bed != null ? `Couché à ${fmt(((sl.bed % 1440) + 1440) % 1440)}` : 'Note tes heures réelles en un tap')),),

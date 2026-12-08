@@ -1,7 +1,7 @@
-const V = 'ldj-v16';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'base.css', 'components.css', 'screens.css', 'fredoka.woff2', 'nunito.woff2', 'icon.svg', 'icon-192.png',
+const V = 'ldj-v17';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'base.css', 'components.css', 'screens.css', 'aube.css', 'fredoka.woff2', 'nunito.woff2', 'fraunces.woff2', 'jakarta.woff2', 'icon.svg', 'icon-192.png',
   'main.js', 'util.js', 'art.js', 'data.js', 'store.js', 'engine.js', 'fx.js', 'ui.js', 'timer.js', 'notify.js', 'voice.js', 'sheets.js',
-  'today.js', 'planning.js', 'videos.js', 'stats.js', 'settings.js', 'onboarding.js'];
+  'today.js', 'planning.js', 'videos.js', 'stats.js', 'settings.js', 'onboarding.js', 'soins.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

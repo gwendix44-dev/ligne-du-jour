@@ -10,14 +10,14 @@ export const defaultSettings = () => ({
   insta1: 'Train', insta2: 'Avion', advent: true, lunch: false, tidy: false, durations: { projet: 30, douche: 20, bkf: 15, gouter: 10, diner: 30, prep: 5, sortie: 60, sport: 30, lunch: 45 },
   notif: true, notifTypes: {}, spoken: false, sound: true, haptics: true, motion: 'auto',
   geminiKey: '', model: 'gemini-flash-latest', voiceURI: '', rate: 1.02, pitch: 1.12,
-  colors: {}, antiScroll: true, assistantName: 'Lia', muted: false,
+  colors: {}, theme: 'auto', antiScroll: true, assistantName: 'Lia', muted: false,
 });
 const fresh = () => ({
   v: 1, createdAt: today(), name: 'Ouinon', onboarded: false,
   settings: defaultSettings(),
   days: {}, xp: 0, badges: {}, videos: [], ideas: SEED_IDEAS.map(i => ({ id: uid(), ...i, at: Date.now() })),
   sleep: {}, challenges: {}, focus: { cycles: 0, minutes: 0 }, weeklyGoals: {}, counters: { resisted: 0, scrolled: 0, twoMin: 0 },
-  videoGoal: 4, lastPublished: null, lastOpen: Date.now(), lastCatchup: null, bestStreak: 0, chat: [], dismissed: {},
+  videoGoal: 4, lastPublished: null, lastOpen: Date.now(), lastCatchup: null, bestStreak: 0, chat: [], dismissed: {}, profile: {}, body: { poids: [], taille: [], water: {} },
 });
 
 let state;
