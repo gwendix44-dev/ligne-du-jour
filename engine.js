@@ -263,6 +263,9 @@ export function updateTask(date, id, patch) {
 }
 export function deleteTask(date, id) {
   update(st => { const d = st.days[date]; if (!d) return; const t = d.tasks.find(x => x.id === id); if (t && t.done) st.xp = Math.max(0, st.xp - (t.xp || 0)); d.tasks = d.tasks.filter(x => x.id !== id); });
+  // Un jour « occupé » sans plus aucun travail ni événement fixe redevient libre : le programme complet comble le trou
+  const dd = S().days[date];
+  if (dd && dd.type === 'busy' && !dd.tasks.some(x => x.fixed && !x.done)) setDayType(date, 'free', null);
 }
 export function moveTaskToDay(fromDate, id, toDate, start) {
   update(st => {
