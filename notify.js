@@ -8,7 +8,7 @@ import { TYPES } from './data.js';
 let reg = null, timers = [];
 export async function registerSW() {
   if (!('serviceWorker' in navigator)) return null;
-  try { reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; } catch (e) { console.warn('SW', e); }
+  try { const had = !!navigator.serviceWorker.controller; let rl = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !rl) { rl = true; location.reload(); } }); reg = await navigator.serviceWorker.register('sw.js'); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { }); }); await navigator.serviceWorker.ready; } catch (e) { console.warn('SW', e); }
   return reg;
 }
 export const supported = () => 'Notification' in window && 'serviceWorker' in navigator;
