@@ -93,7 +93,7 @@ async function boot() {
   const hash = location.hash.slice(1); if (RENDER[hash]) ctx = { tab: hash };
   const start = () => { afterStart(); draw(true); scheduleReminders(); };
   const b = $('.boot'); if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 500); }
-  const quizLater = () => { if (!profile().done && !S().quizAsked) { update(st => { st.quizAsked = true; }, { silent: true }); setTimeout(() => openQuiz(), 1200); } };
+  const quizLater = () => { };
   if (!S().onboarded) { draw(false); openOnboarding(() => { start(); quizLater(); }); } else { start(); quizLater(); }
   registerSW();
   // minuit passé : nouveau jour

@@ -59,3 +59,4 @@ body::before{background:
 .photogrid .iconbtn{position:absolute;right:4px;top:4px;width:36px;height:36px}
 @media (prefers-reduced-motion:reduce){.qprog i{transition:none}}
 .photogrid>p{grid-column:1/-1;margin:0}
+.photores{display:grid;gap:10px;margin:12px 0}.photores p{margin:0}

@@ -80,34 +80,82 @@ export const SUCRE_SEMAINES = [
 // ---------- Quiz de profil (10 questions) ----------
 export const QUIZ = [
   { id: 'peauType', q: 'Comment est ta peau du visage en fin de journée ?', opts: [['grasse', 'Brillante partout'], ['mixte', 'Brillante au front et au nez'], ['normale', 'Confortable'], ['seche', 'Qui tire ou sèche'], ['nsp', 'Je ne sais pas']] },
-  { id: 'peauSoucis', q: 'Ton principal souci de peau ?', opts: [['boutons', 'Boutons'], ['texture', 'Texture irrégulière'], ['rougeurs', 'Rougeurs'], ['aucun', 'Aucun en particulier']] },
+  { id: 'peauSoucis', q: 'Tes soucis de peau ? (plusieurs choix possibles)', multi: true, opts: [['boutons', 'Boutons'], ['texture', 'Texture irrégulière'], ['rougeurs', 'Rougeurs'], ['points', 'Points noirs'], ['cernes', 'Cernes'], ['aucun', 'Aucun en particulier']] },
+  { id: 'objectifs', q: 'Tes priorités ? (plusieurs choix possibles)', multi: true, opts: [['peau', 'Peau'], ['cheveux', 'Cheveux'], ['alim', 'Alimentation'], ['sommeil', 'Sommeil'], ['memoire', 'Mémoire'], ['concentration', 'Concentration']] },
   { id: 'cheveuxForme', q: 'Tes cheveux sont plutôt…', opts: [['raides', 'Raides'], ['ondules', 'Ondulés'], ['boucles', 'Bouclés'], ['crepus', 'Crépus']] },
   { id: 'cuir', q: 'Ton cuir chevelu ?', opts: [['gras', 'Gras vite'], ['normal', 'Normal'], ['sec', 'Sec ou qui tire'], ['pellicules', 'Avec des pellicules']] },
   { id: 'cheveuxLong', q: 'La longueur de tes cheveux ?', opts: [['tc', 'Très courts'], ['c', 'Courts'], ['mi', 'Mi-longs'], ['l', 'Longs']] },
   { id: 'petitdej', q: 'Ton petit-déjeuner habituel ?', opts: [['sucre', 'Plutôt sucré'], ['mixte', 'Sucré et salé'], ['sale', 'Salé ou protéiné'], ['rien', 'Rien']] },
   { id: 'eau', q: 'Combien d’eau bois-tu par jour ?', opts: [['e0', 'Moins d’un demi-litre'], ['e1', '0,5 à 1 litre'], ['e2', '1 à 1,5 litre'], ['e3', 'Plus de 1,5 litre']] },
   { id: 'sucre', q: 'Produits sucrés hors repas ?', opts: [['rare', 'Rarement'], ['parfois', 'Quelques fois par semaine'], ['jour', 'Tous les jours'], ['plusieurs', 'Plusieurs fois par jour']] },
+  { id: 'activites', q: 'Tes activités physiques ? (plusieurs choix possibles)', multi: true, opts: [['danse', 'Danse'], ['skate', 'Skate'], ['velo', 'Vélo'], ['marche', 'Marche'], ['sport', 'Sport à la maison'], ['aucune', 'Aucune']] },
   { id: 'ecran', q: 'Téléphone au lit avant de dormir ?', opts: [['s0', 'Pas du tout'], ['s30', 'Moins de 30 minutes'], ['s60', '30 à 60 minutes'], ['s90', 'Plus d’une heure']] },
   { id: 'concentration', q: 'Combien de temps tiens-tu concentré sans regarder ton téléphone ?', opts: [['c10', 'Moins de 10 minutes'], ['c25', '10 à 25 minutes'], ['c45', '25 à 45 minutes'], ['c60', 'Plus de 45 minutes']] },
 ];
 export const profile = () => S().profile || {};
 
+const asArr = v => Array.isArray(v) ? v : v ? [v] : [];
 export function openQuiz(done) {
   const ans = { ...profile() }; let i = 0;
   openSheet({
-    title: 'Ton profil', cls: 'full', onClose: () => done && done(),
+    title: 'Mon profil', cls: 'full', onClose: () => done && done(),
     build: (inner, api) => {
       const body = h('div', { class: 'quizbody' }); inner.append(body);
+      const finish = () => { update(st => { st.profile = { ...st.profile, ...ans, done: true }; }); toast('Profil enregistré', { icon: 'check' }); };
       const draw = () => {
+        if (i >= QUIZ.length) return photoStep();
         const q = QUIZ[i]; body.innerHTML = '';
-        body.append(h('div', { class: 'qprog' }, h('i', { style: { width: ((i + 1) / QUIZ.length * 100) + '%' } })), h('small', { class: 'muted' }, `Question ${i + 1} sur ${QUIZ.length}`), h('h2', { style: { margin: '6px 0 14px' } }, q.q));
-        q.opts.forEach(([v, l]) => body.append(h('button', { class: 'qopt' + (ans[q.id] === v ? ' on' : ''), onclick: () => { ans[q.id] = v; sfx.pop(); buzz(8); if (i < QUIZ.length - 1) { i++; draw(); } else { update(st => { st.profile = { ...ans, done: true }; }); api.close(); toast('Profil enregistré', { icon: 'check' }); } } }, l)));
-        if (i > 0) body.append(h('button', { class: 'btn ghost sm', onclick: () => { i--; draw(); } }, 'Question précédente'));
-        else body.append(h('button', { class: 'btn ghost sm', onclick: () => api.close() }, 'Plus tard'));
+        body.append(h('div', { class: 'qprog' }, h('i', { style: { width: ((i + 1) / (QUIZ.length + 1) * 100) + '%' } })), h('small', { class: 'muted' }, `Question ${i + 1} sur ${QUIZ.length}`), h('h2', { style: { margin: '6px 0 14px' } }, q.q));
+        const next = () => { i++; draw(); };
+        if (q.multi) {
+          const sel = new Set(asArr(ans[q.id]));
+          const btns = q.opts.map(([v, l]) => { const b = h('button', { class: 'qopt' + (sel.has(v) ? ' on' : ''), 'aria-pressed': String(sel.has(v)), onclick: () => { sel.has(v) ? sel.delete(v) : sel.add(v); b.classList.toggle('on', sel.has(v)); b.setAttribute('aria-pressed', String(sel.has(v))); sfx.pop(); buzz(8); } }, l); return b; });
+          body.append(...btns, h('button', { class: 'btn block', onclick: () => { ans[q.id] = [...sel]; next(); } }, 'Continuer'));
+        } else q.opts.forEach(([v, l]) => body.append(h('button', { class: 'qopt' + (ans[q.id] === v ? ' on' : ''), onclick: () => { ans[q.id] = v; sfx.pop(); buzz(8); next(); } }, l)));
+        body.append(h('button', { class: 'btn ghost sm', onclick: () => { if (i > 0) { i--; draw(); } else api.close(); } }, i > 0 ? 'Question précédente' : 'Fermer'));
+      };
+      const photoStep = () => {
+        body.innerHTML = '';
+        const out = h('div', { class: 'photores' });
+        const file = h('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: async e => { const f = e.target.files[0]; if (!f) return; await runAnalysis(f, out, ans, () => { }); } });
+        body.append(h('div', { class: 'qprog' }, h('i', { style: { width: '100%' } })), h('h2', { style: { margin: '6px 0 8px' } }, 'Une photo pour affiner ? (facultatif)'),
+          h('p', { class: 'muted' }, 'Visage de face en lumière du jour, ou cheveux. La photo est envoyée à Google (Gemini) pour analyse, l’appli ne la conserve pas. Le résultat est indicatif, pas un diagnostic.'),
+          h('button', { class: 'btn block', onclick: () => file.click(), html: `${icon('camera')} Prendre ou choisir une photo` }), file, out,
+          h('button', { class: 'btn soft block', onclick: () => { finish(); api.close(); } }, 'Terminer'));
       };
       draw();
     },
   });
+}
+
+// ---------- Analyse de photo (Gemini, vision) ----------
+async function toJpeg(file) {
+  const bmp = await createImageBitmap(file); const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .85).split(',')[1];
+}
+export async function analysePhoto(file) {
+  const st = S().settings; const key = st.geminiKey; if (!key) throw { code: 'nokey' };
+  const data = await toJpeg(file);
+  const prompt = `Tu aides un homme de 22 ans à comprendre sa peau et ses cheveux d'après une photo. Réponds en JSON strict, en français, sans markdown : {"lisible":true|false,"peauType":"grasse|mixte|normale|seche|nsp","peauSoucis":["boutons|texture|rougeurs|points|cernes"],"cheveuxForme":"raides|ondules|boucles|crepus|nsp","cheveuxLong":"tc|c|mi|l|nsp","resume":"3 à 5 phrases : ce qui est visible, puis des gestes simples et discrets le matin seulement (nettoyant doux, hydratant léger, crème solaire, rien la nuit)","limites":"une phrase : une photo ne remplace pas un avis de pharmacien ou de dermatologue"}. Ne pose aucun diagnostic médical, ne cite pas de marque, si la photo est floue, sombre ou sans visage ni cheveux mets lisible à false et dis-le dans resume.`;
+  for (const m of [st.model || 'gemini-flash-latest', 'gemini-2.5-flash']) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data } }] }], generationConfig: { temperature: .3, maxOutputTokens: 700, responseMimeType: 'application/json' } }) });
+    if (res.status === 404) continue; if (!res.ok) throw { code: res.status === 429 ? 'limit' : res.status === 400 || res.status === 403 ? 'badkey' : 'net' };
+    const j = await res.json(); const t = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
+    return JSON.parse(t.replace(/^```json|```$/g, ''));
+  }
+  throw { code: 'net' };
+}
+export async function runAnalysis(file, out, ans, onApply) {
+  out.innerHTML = ''; out.append(h('p', { class: 'muted' }, 'Analyse en cours…'));
+  try {
+    const r = await analysePhoto(file); out.innerHTML = '';
+    if (!r.lisible) { out.append(h('p', {}, r.resume || 'Photo inutilisable. Reprends-la de face, en lumière du jour.')); return; }
+    out.append(h('section', { class: 'card' }, h('h3', {}, 'Ce que l’analyse observe'), h('p', {}, r.resume), h('small', { class: 'muted' }, (r.limites || '') + ' ' + DISCLAIMER),
+      h('button', { class: 'btn soft block', onclick: () => { const a = { ...ans }; if (r.peauType && r.peauType !== 'nsp') a.peauType = r.peauType; if (r.peauSoucis && r.peauSoucis.length) a.peauSoucis = r.peauSoucis; if (r.cheveuxForme && r.cheveuxForme !== 'nsp') a.cheveuxForme = r.cheveuxForme; if (r.cheveuxLong && r.cheveuxLong !== 'nsp') a.cheveuxLong = r.cheveuxLong; Object.assign(ans, a); update(st => { st.profile = { ...st.profile, ...a, analyse: r.resume, analyseLe: today() }; }); toast('Profil mis à jour avec l’analyse', { icon: 'check' }); onApply && onApply(); } }, 'Appliquer à mon profil')));
+  } catch (e) {
+    out.innerHTML = ''; out.append(h('p', { class: 'warnline' }, e.code === 'nokey' ? 'Il faut ta clé Gemini gratuite (Réglages, Assistante vocale) pour analyser une photo.' : e.code === 'limit' ? 'Limite gratuite du jour atteinte, réessaie demain.' : e.code === 'badkey' ? 'Clé Gemini invalide ou photo refusée.' : 'Analyse impossible pour le moment (réseau ?).'));
+  }
 }
 
 // ---------- Aides pour le moteur et Lia ----------
@@ -121,7 +169,7 @@ export function adviceContext() {
   const p = profile(); const hc = HAIR.cuir[p.cuir]; const hf = HAIR.forme[p.cheveuxForme]; const hl = HAIR.longueur[p.cheveuxLong];
   const prof = p.done ? `Profil : peau ${p.peauType}, souci ${p.peauSoucis}, cheveux ${p.cheveuxForme} ${p.cheveuxLong}, cuir chevelu ${p.cuir}, petit-déjeuner ${p.petitdej}, eau ${p.eau}, sucre ${p.sucre}, écran au lit ${p.ecran}.` : 'Profil non rempli : propose-lui de le remplir dans Réglages, Corps et soins.';
   const b = S().body || {}; const last = k => { const a = (b[k] || []); return a.length ? a[a.length - 1].v : null; };
-  return `${prof} Mesures : poids ${last('poids') ?? 'inconnu'} kg, tour de taille ${last('taille') ?? 'inconnu'} cm. FICHES SOURCÉES (tes seules bases pour conseiller) : PEAU (AAD) : nettoyant doux le matin, un actif incolore ciblé, hydratant léger, crème solaire fluide indice 30 ou plus ; rien le soir ni de masque visible ; exemples de gammes de pharmacie : ${PEAU_PRODUITS.map(x => x.exemples).join(' ; ')} ; toujours conseiller de demander à un pharmacien ; avis médical si les boutons persistent. CHEVEUX : ${hf ? hf.tips + ' Produits : ' + hf.produits : 'forme inconnue'} ${hc ? hc.conseil : ''} ${hl ? hl.style : ''}. SOMMEIL : 7 heures ou plus, écrans lumineux le soir retardent l'endormissement (AASM 2015, PNAS 2015). ALIMENTATION : sucres libres sous 10 % de l'énergie (OMS), protéines 1,4 à 2 g par kg pour le muscle (ISSN), 2,5 L d'eau au total (EFSA), 5 fruits et légumes (PNNS), défi petit-déjeuner en 4 semaines : ${SUCRE_SEMAINES.join(' / ')}. MÉMOIRE : révisions espacées, rappel actif, méthode des lieux. Si une question sort de ces fiches, dis que tu n'es pas sûre et renvoie vers un pharmacien ou un médecin.`;
+  return `${prof} ${p.analyse ? 'Dernière analyse photo : ' + p.analyse + ' ' : ''}Mesures : poids ${last('poids') ?? 'inconnu'} kg, tour de taille ${last('taille') ?? 'inconnu'} cm. FICHES SOURCÉES (tes seules bases pour conseiller) : PEAU (AAD) : nettoyant doux le matin, un actif incolore ciblé, hydratant léger, crème solaire fluide indice 30 ou plus ; rien le soir ni de masque visible ; exemples de gammes de pharmacie : ${PEAU_PRODUITS.map(x => x.exemples).join(' ; ')} ; toujours conseiller de demander à un pharmacien ; avis médical si les boutons persistent. CHEVEUX : ${hf ? hf.tips + ' Produits : ' + hf.produits : 'forme inconnue'} ${hc ? hc.conseil : ''} ${hl ? hl.style : ''}. SOMMEIL : 7 heures ou plus, écrans lumineux le soir retardent l'endormissement (AASM 2015, PNAS 2015). ALIMENTATION : sucres libres sous 10 % de l'énergie (OMS), protéines 1,4 à 2 g par kg pour le muscle (ISSN), 2,5 L d'eau au total (EFSA), 5 fruits et légumes (PNNS), défi petit-déjeuner en 4 semaines : ${SUCRE_SEMAINES.join(' / ')}. MÉMOIRE : révisions espacées, rappel actif, méthode des lieux. Si une question sort de ces fiches, dis que tu n'es pas sûre et renvoie vers un pharmacien ou un médecin.`;
 }
 
 // ---------- Fiches (feuille Corps et soins) ----------
@@ -169,6 +217,8 @@ export function renderCorps(root) {
   const grid = h('div', { class: 'photogrid' });
   const file = h('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: async e => { const f = e.target.files[0]; if (!f) return; await addPhoto({ id: Date.now() + '', date: today(), blob: f }); toast('Photo enregistrée sur ce téléphone', { icon: 'camera' }); load(); } });
   const load = async () => { grid.innerHTML = ''; let ph = []; try { ph = (await listPhotos()) || []; } catch { } ph.sort((x, y) => x.date < y.date ? 1 : -1).forEach(p => { const url = URL.createObjectURL(p.blob); grid.append(h('figure', {}, h('img', { src: url, alt: 'Photo du ' + p.date }), h('figcaption', {}, p.date), h('button', { class: 'iconbtn', 'aria-label': 'Supprimer la photo', onclick: async () => { await delPhoto(p.id); load(); }, html: icon('trash') }))); }); if (!ph.length) grid.append(h('p', { class: 'muted' }, 'Aucune photo. Une photo toutes les deux semaines, même lumière, suffit.')); };
+  const ares = h('div', { class: 'photores' }); const afile = h('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: e => { const f = e.target.files[0]; if (f) runAnalysis(f, ares, profile(), () => { }); } });
+  root.append(h('section', { class: 'card' }, h('h3', {}, 'Analyser une photo'), h('p', { class: 'muted' }, 'Envoyée à Google (Gemini) le temps de l’analyse, non conservée par l’appli. Indicatif, pas un diagnostic.'), h('button', { class: 'btn soft block', onclick: () => afile.click(), html: `${icon('camera')} Analyser une photo` }), afile, ares));
   root.append(h('section', { class: 'card' }, h('h3', {}, 'Photos de suivi'), h('p', { class: 'muted' }, 'Elles restent sur ce téléphone, jamais envoyées.'), h('button', { class: 'btn block', onclick: () => file.click(), html: `${icon('camera')} Ajouter une photo` }), file, grid));
   load();
 }
