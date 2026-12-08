@@ -157,7 +157,7 @@ const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.ro
 // ---------- Accès aux journées ----------
 // ---------- Voyages de plusieurs jours ----------
 export const tripFor = date => (S().trips || []).find(t => t.start <= date && date <= t.end) || null;
-export function addTrip(title, start, end) {
+export function addTrip(title, start, end, opt = {}) {
   if (!start || !end || end < start) return { error: 'La date de fin doit être après le début.' };
   if (daysBetween(start, end) > 60) return { error: 'Un voyage dure 60 jours au maximum.' };
   const id = uid(); let n = 0;
@@ -168,13 +168,20 @@ export function addTrip(title, start, end) {
     update(st => { if (!st.days[dt]) st.days[dt] = { type: 'trip', tasks: [], travel: null }; });
     setDayType(dt, 'trip', null);
     update(st => { st.days[dt].tripId = id; }, { silent: true });
+    // bloc visible dans l'emploi du temps : départ le 1er jour, journée entière au milieu, retour le dernier jour
+    const first = dt === start, last = dt === end; const sm = opt.startMin, em = opt.endMin;
+    let a = first && sm != null ? sm : 360, z = last && em != null ? em : 1439;
+    if (last && em != null && em <= 360) a = Math.max(0, em - 60);
+    if (z - a < 30) z = Math.min(1439, a + 30);
+    const label = first && sm != null ? `${title || 'Voyage'} · départ ${hm(sm)}` : last && em != null ? `${title || 'Voyage'} · retour ${hm(em)}` : (title || 'Voyage');
+    addFixedEvent(dt, { title: label, type: opt.type || 'travel', start: a, dur: z - a, extra: { tripBlock: id, passive: true, block: true } });
   }
   return { ok: true, id };
 }
 export function removeTrip(id) {
   const t = (S().trips || []).find(x => x.id === id); if (!t) return;
   update(st => { st.trips = st.trips.filter(x => x.id !== id); }, { silent: true });
-  for (let dt = t.start; dt <= t.end; dt = addDays(dt, 1)) { const d = S().days[dt]; if (d && d.tripId === id) { setDayType(dt, 'free', null); update(st => { delete st.days[dt].tripId; }, { silent: true }); } }
+  for (let dt = t.start; dt <= t.end; dt = addDays(dt, 1)) { const d = S().days[dt]; if (d && d.tripId === id) { update(st => { st.days[dt].tasks = st.days[dt].tasks.filter(x => x.tripBlock !== id); }, { silent: true }); setDayType(dt, 'free', null); update(st => { delete st.days[dt].tripId; }, { silent: true }); } }
   update(() => { });
 }
 export function getDay(date, create = true) {
@@ -630,7 +637,7 @@ export function addFixedEvent(date, ev) {
   getDay(date); let t, moved = [];
   update(st => {
     const d = st.days[date]; if (!d) return;
-    t = mk(ev.title, ev.type || 'busy', ev.start, ev.dur, { kind: 'manual', fixed: true, imp: true, note: ev.note || '', passive: ev.type === 'travel' });
+    t = mk(ev.title, ev.type || 'busy', ev.start, ev.dur, { kind: 'manual', fixed: true, imp: true, note: ev.note || '', passive: ev.type === 'travel', ...(ev.extra || {}) });
     moved = placeFixed(d, t, date);
   });
   return { task: t, moved };
