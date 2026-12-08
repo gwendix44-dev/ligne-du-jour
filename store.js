@@ -17,7 +17,7 @@ const fresh = () => ({
   settings: defaultSettings(),
   days: {}, xp: 0, badges: {}, videos: [], ideas: SEED_IDEAS.map(i => ({ id: uid(), ...i, at: Date.now() })),
   sleep: {}, challenges: {}, focus: { cycles: 0, minutes: 0 }, weeklyGoals: {}, counters: { resisted: 0, scrolled: 0, twoMin: 0 },
-  videoGoal: 4, lastPublished: null, lastOpen: Date.now(), lastCatchup: null, bestStreak: 0, chat: [], dismissed: {}, profile: {}, body: { poids: [], taille: [], water: {} },
+  videoGoal: 4, lastPublished: null, lastOpen: Date.now(), lastCatchup: null, bestStreak: 0, chat: [], dismissed: {}, profile: {}, trips: [], body: { poids: [], taille: [], water: {} },
 });
 
 let state;

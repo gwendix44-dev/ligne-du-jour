@@ -57,6 +57,7 @@ const mk = (title, type, start, dur, extra = {}) => ({ id: uid(), title, type, s
 
 // ---------- Génération d'une journée ----------
 export function generatePlan(date, type, travel) {
+  if (type === 'trip') return [];
   const st = S().settings;
   const day = dow(date); const ed = epochDay(date);
   let W = st.wake;
@@ -154,12 +155,35 @@ export function generatePlan(date, type, travel) {
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 
 // ---------- Accès aux journées ----------
+// ---------- Voyages de plusieurs jours ----------
+export const tripFor = date => (S().trips || []).find(t => t.start <= date && date <= t.end) || null;
+export function addTrip(title, start, end) {
+  if (!start || !end || end < start) return { error: 'La date de fin doit être après le début.' };
+  if (daysBetween(start, end) > 60) return { error: 'Un voyage dure 60 jours au maximum.' };
+  const id = uid(); let n = 0;
+  update(st => { st.trips = st.trips || []; st.trips.push({ id, title: title || 'Voyage', start, end }); });
+  for (let dt = start; dt <= end; dt = addDays(dt, 1)) {
+    if (daysBetween(today(), dt) < 0) continue;
+    const d = S().days[dt]; if (d && d.tasks.some(x => x.done)) continue;
+    update(st => { if (!st.days[dt]) st.days[dt] = { type: 'trip', tasks: [], travel: null }; });
+    setDayType(dt, 'trip', null);
+    update(st => { st.days[dt].tripId = id; }, { silent: true });
+  }
+  return { ok: true, id };
+}
+export function removeTrip(id) {
+  const t = (S().trips || []).find(x => x.id === id); if (!t) return;
+  update(st => { st.trips = st.trips.filter(x => x.id !== id); }, { silent: true });
+  for (let dt = t.start; dt <= t.end; dt = addDays(dt, 1)) { const d = S().days[dt]; if (d && d.tripId === id) { setDayType(dt, 'free', null); update(st => { delete st.days[dt].tripId; }, { silent: true }); } }
+  update(() => { });
+}
 export function getDay(date, create = true) {
   const s = S();
   if (!s.days[date] && create) {
     const cmp = daysBetween(today(), date);
     if (cmp < 0) return null; // jours passés non vécus : on ne les invente pas
-    update(st => { st.days[date] = { type: 'free', tasks: [], travel: null }; st.days[date].tasks = generatePlan(date, 'free', null); }, { silent: true });
+    const trip = tripFor(date), ty = trip ? 'trip' : 'free';
+    update(st => { st.days[date] = { type: ty, tasks: [], travel: null, ...(trip ? { tripId: trip.id } : {}) }; st.days[date].tasks = generatePlan(date, ty, null); }, { silent: true });
   }
   return s.days[date] || null;
 }

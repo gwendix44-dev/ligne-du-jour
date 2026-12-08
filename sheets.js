@@ -3,7 +3,7 @@ import { S, update } from './store.js';
 import { h, openSheet, toast, confirmBox, ico, segmented } from './ui.js';
 import { icon, TYPE_ICON } from './art.js';
 import { TYPES, TYPE_KEYS, DAY_TYPES, IDEA_STARTERS, WORKOUTS, WORKOUT_ORDER, DEFAULT_DUR, NETWORKS } from './data.js';
-import { getDay, addTask, updateTask, deleteTask, setDayType, addFixedEvent, fillerIdeas, parseTaskText, suggestSlots, findSlot, slotChoices, weekData, checkProgress, globalStats } from './engine.js';
+import { getDay, addTask, updateTask, deleteTask, setDayType, addTrip, removeTrip, addFixedEvent, fillerIdeas, parseTaskText, suggestSlots, findSlot, slotChoices, weekData, checkProgress, globalStats } from './engine.js';
 import { daysBetween as daysBetweenDates, today, nowMin, fmt, fmtDur, parseHM, longDate, shortDate, addDays, pad, weekStart, cap } from './util.js';
 import { buzz, sfx, springAnim, confetti } from './fx.js';
 import { openFocus, openWorkout } from './timer.js';
@@ -130,7 +130,7 @@ export function openDayType(date) {
         if (d.tasks.some(x => x.done && x.kind === 'auto') && k !== d.type && !(await confirmBox({ title: 'Changer de programme ?', text: 'Le programme sera recréé. Les tâches déjà cochées de ce jour seront remises à zéro.', ok: 'Changer' }))) return;
         setDayType(date, k, travel); api.close(); changed(); sfx.pop(); buzz(15); toast(DAY_TYPES[k].label + ' : programme prêt', { icon: DAY_TYPES[k].icon, type: DAY_TYPES[k].t });
       };
-      Object.entries(DAY_TYPES).forEach(([k, v]) => list.append(h('button', { class: 'daytype', 'data-t': v.t, 'aria-pressed': String(d.type === k), onclick: () => k === 'travel' ? travelForm() : apply(k) }, h('span', { class: 'bub', html: icon(v.icon) }), h('div', {}, h('b', {}, v.label), h('span', {}, v.desc)))));
+      Object.entries(DAY_TYPES).filter(([k, v]) => !v.hidden).forEach(([k, v]) => list.append(h('button', { class: 'daytype', 'data-t': v.t, 'aria-pressed': String(d.type === k), onclick: () => k === 'travel' ? travelForm() : apply(k) }, h('span', { class: 'bub', html: icon(v.icon) }), h('div', {}, h('b', {}, v.label), h('span', {}, v.desc)))));
       inner.append(h('p', { class: 'muted', style: { fontWeight: 700 } }, `${cap(longDate(date))}`), list);
       function travelForm() {
         const tr = d.travel || { dep: 8 * 60 + 30, arr: 12 * 60, from: 'Nantes', to: '' };
@@ -221,4 +221,23 @@ export function openGapFiller(date, start, len) {
       inner.append(h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', onclick: () => { ideas = null; draw(); }, html: `${icon('dice')} Autres idées` }), h('button', { class: 'btn ghost grow', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { ideas = await surpriseIdeas(len); draw(); } catch (x) { toast(x.code === 'nokey' ? 'Ajoute ta clé Gemini dans les réglages' : 'Lia n\'a pas répondu, réessaie', { icon: 'bolt' }); } b.disabled = false; }, html: `${icon('sparkle')} Surprends-moi` }), h('button', { class: 'btn soft grow', 'data-t': 'chill', onclick: () => api.close() }, 'Je souffle')));
     },
   });
+}
+
+// ---------- Voyage de plusieurs jours ----------
+export function openTrip() {
+  openSheet({
+    title: 'Ajouter un voyage', build: (inner, api) => {
+      const title = h('input', { class: 'input', placeholder: 'Destination ou nom (ex : Zurich)', 'aria-label': 'Nom du voyage' });
+      const a = h('input', { class: 'input', type: 'date', min: today(), value: today(), 'aria-label': 'Date de début' });
+      const b = h('input', { class: 'input', type: 'date', min: today(), value: addDays(today(), 2), 'aria-label': 'Date de fin' });
+      a.onchange = () => { if (b.value < a.value) b.value = a.value; b.min = a.value; };
+      inner.append(h('p', { class: 'muted', style: { fontWeight: 700 } }, 'Pendant le voyage, les journées restent vides : tu ajoutes ce que tu veux, sans sport automatique.'),
+        h('div', { class: 'field' }, h('label', {}, 'Nom'), title),
+        h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Début'), a), h('div', { class: 'field grow' }, h('label', {}, 'Fin (incluse)'), b)),
+        h('button', { class: 'btn block', onclick: () => { const r = addTrip(title.value.trim(), a.value, b.value); if (r.error) { toast(r.error, { icon: 'info' }); return; } api.close(); changed(); sfx.pop(); buzz(15); toast('Voyage ajouté', { icon: 'train', type: 'travel' }); }, html: `${icon('check')} Enregistrer le voyage` }));
+    },
+  });
+}
+export async function askRemoveTrip(id) {
+  if (await confirmBox({ title: 'Supprimer ce voyage ?', text: 'Les jours reprennent leur programme normal. Les tâches ajoutées à la main sont conservées.', ok: 'Supprimer', danger: true })) { removeTrip(id); changed(); toast('Voyage supprimé', { icon: 'trash' }); }
 }

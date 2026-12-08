@@ -5,7 +5,7 @@ import { icon, TYPE_ICON } from './art.js';
 import { DAY_TYPES, TYPES, WEEK_EDIT } from './data.js';
 import { getDay, weekData } from './engine.js';
 import { today, nowMin, addDays, weekStart, pad, DAYS, DAYS_S, MONTHS, pd, cap, dow, epochDay, fmt, daysBetween } from './util.js';
-import { openDayType, navigate } from './sheets.js';
+import { openDayType, navigate, openTrip, askRemoveTrip } from './sheets.js';
 
 export function renderPlanning(root, ctx) {
   const ws = ctx.week || weekStart(today());
@@ -17,6 +17,11 @@ export function renderPlanning(root, ctx) {
   root.append(I(h('header', { class: 'top' },
     h('div', { class: 'who' }, h('div', {}, h('div', { class: 'kicker' }, isThis ? 'Cette semaine' : daysBetween(today(), ws) > 0 ? 'Semaine à venir' : 'Semaine passée'), h('h1', {}, range))),
     h('div', { class: 'chips' }, h('button', { class: 'iconbtn', 'aria-label': 'Semaine précédente', onclick: () => navigate('plan', { week: addDays(ws, -7) }), html: icon('left') }), h('button', { class: 'iconbtn', 'aria-label': 'Semaine suivante', onclick: () => navigate('plan', { week: addDays(ws, 7) }), html: icon('right') })))));
+
+  const trips = (S().trips || []).filter(t => t.end >= today()).sort((x, y) => x.start < y.start ? -1 : 1);
+  root.append(I(h('section', { class: 'card' }, h('div', { class: 'sethead' }, h('span', { class: 'bub', html: icon('train') }), h('h3', {}, 'Voyages')),
+    ...trips.map(t => h('div', { class: 'setrow' }, h('div', { class: 'grow' }, h('b', {}, t.title), h('small', {}, `Du ${t.start.slice(8)}/${t.start.slice(5, 7)} au ${t.end.slice(8)}/${t.end.slice(5, 7)}`)), h('button', { class: 'iconbtn', 'aria-label': 'Supprimer le voyage ' + t.title, onclick: () => askRemoveTrip(t.id), html: icon('trash') }))),
+    h('button', { class: 'btn soft block', style: { marginTop: trips.length ? '10px' : 0 }, onclick: () => openTrip(), html: `${icon('plus')} Ajouter un voyage` }))));
 
   // données (créer les jours à venir)
   for (let i = 0; i < 7; i++) { const dt = addDays(ws, i); if (daysBetween(today(), dt) >= 0) getDay(dt, true); }

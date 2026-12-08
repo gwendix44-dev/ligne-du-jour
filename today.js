@@ -40,7 +40,7 @@ export function renderToday(root, ctx) {
   const dt = DAY_TYPES[d.type];
   root.append(I(h('div', { class: 'daybar' },
     h('button', { class: 'iconbtn', 'aria-label': 'Jour précédent', onclick: () => navigate('today', { date: addDays(date, -1), dir: -1 }), html: icon('left') }),
-    h('button', { class: 'daytype-chip', 'data-t': dt.t, onclick: () => openDayType(date) }, h('span', { class: 'bub', html: icon(dt.icon) }), h('span', {}, h('b', {}, dt.label), h('small', {}, d.type === 'travel' && d.travel ? `Train ${fmt(d.travel.dep)} → ${fmt(d.travel.arr)}` : 'Toucher pour changer')), h('span', { class: 'chev', html: icon('down') })),
+    h('button', { class: 'daytype-chip', 'data-t': dt.t, onclick: () => openDayType(date) }, h('span', { class: 'bub', html: icon(dt.icon) }), h('span', {}, h('b', {}, d.type === 'trip' ? ((S().trips || []).find(x => x.id === d.tripId)?.title || 'Voyage') : dt.label), h('small', {}, d.type === 'trip' ? (() => { const tp = (S().trips || []).find(x => x.id === d.tripId); return tp ? `${tp.start.slice(8)}/${tp.start.slice(5, 7)} → ${tp.end.slice(8)}/${tp.end.slice(5, 7)}` : 'Voyage'; })() : d.type === 'travel' && d.travel ? `Train ${fmt(d.travel.dep)} → ${fmt(d.travel.arr)}` : 'Toucher pour changer')), h('span', { class: 'chev', html: icon('down') })),
     h('button', { class: 'iconbtn', 'aria-label': 'Jour suivant', onclick: () => navigate('today', { date: addDays(date, 1), dir: 1 }), html: icon('right') }))));
   if (!isToday) root.lastChild.append(h('button', { class: 'btn soft sm backtoday', onclick: () => navigate('today', { date: today() }) }, "Aujourd'hui"));
 

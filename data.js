@@ -19,6 +19,7 @@ export const DEFAULT_DUR = { morning: 20, meal: 45, sport: 30, edit: 90, social:
 export const DAY_TYPES = {
   free: { label: 'Journée libre', desc: 'Programme complet : routine, sport, montage, sortie', icon: 'sun', t: 'morning' },
   busy: { label: 'Journée occupée', desc: "Seulement l'essentiel : repas, mini-routine, coucher", icon: 'bolt', t: 'tidy' },
+  trip: { label: 'Voyage', desc: 'Plusieurs jours, programme vide', icon: 'train', t: 'travel', hidden: true },
   travel: { label: 'Journée voyage', desc: 'Calé sur tes horaires de train', icon: 'train', t: 'travel' },
 };
 
