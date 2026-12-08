@@ -57,7 +57,8 @@ export function openAdd({ date, start, text = '' } = {}) {
       const fx = { title: '', type: 'busy', date: date || today(), start: start != null ? start : Math.min(1380, Math.ceil((nowMin() + 15) / 15) * 15), end: null, from: '', to: '', adapt: true };
       fx.end = Math.min(1439, fx.start + 60);
       const fTitle = h('input', { class: 'input', placeholder: 'Titre, ex : Train Nantes → Paris', 'aria-label': 'Titre' }); fTitle.oninput = () => { fx.title = fTitle.value; };
-      const fDate = h('input', { class: 'input', type: 'date', value: fx.date, 'aria-label': 'Date' }); fDate.onchange = () => { if (fDate.value) fx.date = fDate.value; };
+      const fDate = h('input', { class: 'input', type: 'date', value: fx.date, 'aria-label': 'Date' }); fDate.onchange = () => { if (fDate.value) fx.date = fDate.value; fEndDate.min = fx.date; if (fEndDate.value && fEndDate.value < fx.date) fEndDate.value = ''; };
+      const fEndDate = h('input', { class: 'input', type: 'date', min: fx.date, 'aria-label': 'Date de fin (plusieurs jours)' });
       const fStart = h('input', { class: 'input', type: 'time', value: fmt(fx.start), 'aria-label': 'Début' }); const fEnd = h('input', { class: 'input', type: 'time', value: fmt(fx.end), 'aria-label': 'Fin' });
       fStart.onchange = () => { const d = fx.end - fx.start; fx.start = parseHM(fStart.value); if (fx.end <= fx.start) { fx.end = Math.min(1439, fx.start + Math.max(30, d)); fEnd.value = fmt(fx.end); } else if (d > 0) { fx.end = Math.min(1439, fx.start + d); fEnd.value = fmt(fx.end); } };
       fEnd.onchange = () => { fx.end = parseHM(fEnd.value); };
@@ -68,6 +69,11 @@ export function openAdd({ date, start, text = '' } = {}) {
       const fMsg = h('div', { class: 'add-out' });
       const save = () => {
         const title = fx.title.trim() || (fx.type === 'travel' ? `Train ${fx.from || 'Départ'} → ${fx.to || 'Arrivée'}` : TYPES[fx.type].label);
+        if (fEndDate.value && fEndDate.value > fx.date) {
+          const r = addTrip(fx.title.trim() || TYPES[fx.type].label, fx.date, fEndDate.value);
+          if (r.error) { fMsg.innerHTML = ''; fMsg.append(h('p', { class: 'warnline' }, r.error)); return; }
+          sfx.pop(); buzz([10, 30, 10]); const d0 = fx.date; api.close(); changed(); navigate('today', { date: d0 }); toast(`${fx.title.trim() || TYPES[fx.type].label} : du ${shortDate(d0)} au ${shortDate(fEndDate.value)}`, { icon: 'check', type: fx.type, ms: 5200 }); return;
+        }
         if (fx.end <= fx.start) { fMsg.innerHTML = ''; fMsg.append(h('p', { class: 'warnline' }, 'La fin doit être après le début.')); return; }
         if (daysBetweenDates(today(), fx.date) < 0) { fMsg.innerHTML = ''; fMsg.append(h('p', { class: 'warnline' }, 'Cette date est passée.')); return; }
         let id = null, moved = [];
@@ -78,7 +84,7 @@ export function openAdd({ date, start, text = '' } = {}) {
         const mv = moved.filter(m => m.to != null).length; toast(`${title} · ${fmt(fx.start)}–${fmt(fx.end)}${mv ? ` · ${mv} tâche${mv > 1 ? 's' : ''} déplacée${mv > 1 ? 's' : ''}` : ''}`, { icon: 'check', type: fx.type, action: 'Modifier', onAction: () => openTaskEditor(dt, id), ms: 5200 });
       };
       const fixedBox = h('div', { class: 'addbox hidden' }, h('div', { class: 'field' }, h('label', {}, 'Titre'), fTitle), h('div', { class: 'field' }, h('label', {}, 'Type'), fType), travelBox,
-        h('div', { class: 'field' }, h('label', {}, 'Date'), fDate), h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Début'), fStart), h('div', { class: 'field grow' }, h('label', {}, 'Fin'), fEnd)), fMsg,
+        h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Date de début'), fDate), h('div', { class: 'field grow' }, h('label', {}, 'Date de fin (si plusieurs jours)'), fEndDate)), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Avec une date de fin, les journées du voyage ou de l’événement restent vides.'), h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Début'), fStart), h('div', { class: 'field grow' }, h('label', {}, 'Fin'), fEnd)), fMsg,
         h('button', { class: 'btn block coral', onclick: save, html: `${icon('check')} Ajouter à l'agenda` }));
       const mode = segmented([{ v: 'auto', l: 'Trouver une place' }, { v: 'fixed', l: 'Date et heure' }], start != null ? 'fixed' : 'auto', v => { autoBox.classList.toggle('hidden', v !== 'auto'); fixedBox.classList.toggle('hidden', v !== 'fixed'); if (v === 'fixed') setTimeout(() => fTitle.focus(), 80); else setTimeout(() => input.focus(), 80); });
       inner.append(mode, autoBox, fixedBox);
