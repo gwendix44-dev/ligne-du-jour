@@ -16,10 +16,11 @@ export function renderPlanning(root, ctx) {
   const isThis = ws === weekStart(today());
   root.append(I(h('header', { class: 'top' },
     h('div', { class: 'who' }, h('div', {}, h('div', { class: 'kicker' }, isThis ? 'Cette semaine' : daysBetween(today(), ws) > 0 ? 'Semaine à venir' : 'Semaine passée'), h('h1', {}, range))),
-    h('div', { class: 'chips' }, h('button', { class: 'iconbtn', 'aria-label': 'Semaine précédente', onclick: () => navigate('plan', { week: addDays(ws, -7) }), html: icon('left') }), h('button', { class: 'iconbtn', 'aria-label': 'Semaine suivante', onclick: () => navigate('plan', { week: addDays(ws, 7) }), html: icon('right') })))));
+    h('div', { class: 'chips' }, !isThis ? h('button', { class: 'chip', onclick: () => navigate('plan', { week: weekStart(today()) }) }, 'Aujourd\'hui') : null, h('button', { class: 'iconbtn', 'aria-label': 'Semaine précédente', onclick: () => navigate('plan', { week: addDays(ws, -7) }), html: icon('left') }), h('button', { class: 'iconbtn', 'aria-label': 'Semaine suivante', onclick: () => navigate('plan', { week: addDays(ws, 7) }), html: icon('right') })))));
 
+  const late = [];
   const trips = (S().trips || []).filter(t => t.end >= today()).sort((x, y) => x.start < y.start ? -1 : 1);
-  root.append(I(h('section', { class: 'card' }, h('div', { class: 'sethead' }, h('span', { class: 'bub', html: icon('train') }), h('h3', {}, 'Voyages')),
+  late.push(I(h('section', { class: 'card' }, h('div', { class: 'sethead' }, h('span', { class: 'bub', html: icon('train') }), h('h3', {}, 'Voyages')),
     ...trips.map(t => h('div', { class: 'setrow' }, h('div', { class: 'grow' }, h('b', {}, t.title), h('small', {}, `Du ${t.start.slice(8)}/${t.start.slice(5, 7)} au ${t.end.slice(8)}/${t.end.slice(5, 7)}`)), h('button', { class: 'iconbtn', 'aria-label': 'Supprimer le voyage ' + t.title, onclick: () => askRemoveTrip(t.id), html: icon('trash') }))),
     h('button', { class: 'btn soft block', style: { marginTop: trips.length ? '10px' : 0 }, onclick: () => openTrip(), html: `${icon('plus')} Ajouter un voyage` }))));
 
@@ -34,14 +35,13 @@ export function renderPlanning(root, ctx) {
   const sat = S().days[addDays(ws, 5)];
   const ytDone = S().videos.some(v => v.publishedAt && weekStart(new Date(v.publishedAt).toISOString().slice(0, 10)) === ws);
   const cad = (ic, t, big, small, p) => h('div', { class: 'cad', 'data-t': t }, h('span', { class: 'bub', html: icon(ic) }), h('div', { class: 'grow' }, h('b', {}, big), h('small', {}, small)), h('div', { class: 'cbar' }, h('i', { style: { transform: `scaleX(${Math.min(1, p)})` } })));
-  root.append(I(h('section', { class: 'card cadence' }, h('h3', {}, 'Rythme de la semaine'), h('div', { class: 'cads' },
+  late.push(I(h('section', { class: 'card cadence' }, h('h3', {}, 'Rythme de la semaine'), h('div', { class: 'cads' },
     cad('youtube', 'edit', '1 vidéo, samedi', ytDone ? 'Publiée cette semaine' : 'Tri, montage, titre, publication', ytDone ? 1 : (w.editH / 9)),
     cad('tiktok', 'social', `${w.tiktok}/${plannedTik || 14} TikTok`, '2 vidéos par jour', plannedTik ? w.tiktok / plannedTik : 0),
     cad('insta', 'tidy', `${w.insta}/${plannedIg} photos Insta`, 'Une tous les 3 jours, 2 comptes', plannedIg ? w.insta / plannedIg : 0),
     cad('dumbbell', 'sport', `${w.sport}/${plannedSport || 4} séances`, '30 min, poids du corps', plannedSport ? w.sport / plannedSport : 0)))));
 
   // emploi du temps : jours de gauche à droite, heures de haut en bas
-  root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ton emploi du temps'), h('div', { class: 'chips' }, !isThis ? h('button', { class: 'chip', onclick: () => navigate('plan', { week: weekStart(today()) }) }, 'Aujourd\'hui') : null, h('button', { class: 'iconbtn', 'aria-label': 'Semaine précédente', onclick: () => navigate('plan', { week: addDays(ws, -7) }), html: icon('left') }), h('button', { class: 'iconbtn', 'aria-label': 'Semaine suivante', onclick: () => navigate('plan', { week: addDays(ws, 7) }), html: icon('right') })))));
   const PX = 30; let h0 = 6; w.days.forEach(wd => (S().days[wd.date]?.tasks || []).forEach(t => { h0 = Math.min(h0, Math.floor(t.start / 60)); })); const h1 = 24, H = (h1 - h0) * PX;
   const gut = h('div', { class: 'tt-gut', style: { height: H + 'px' } }); for (let k = h0; k < h1; k += 2) gut.append(h('span', { style: { top: (k - h0) * PX + 'px' } }, k + 'h'));
   const tt = h('div', { class: 'tt' }, h('div', { class: 'tt-corner' }), ...w.days.map(wd => { const dd = pd(wd.date); const isT = wd.date === today(); return h('button', { class: 'tt-head' + (isT ? ' now' : ''), 'aria-label': `${DAYS[dd.getDay()]} ${dd.getDate()}`, onclick: () => navigate('today', { date: wd.date }) }, h('small', {}, DAYS_S[dd.getDay()]), h('b', {}, String(dd.getDate()))); }), gut);
@@ -59,6 +59,7 @@ export function renderPlanning(root, ctx) {
   wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
   wrap.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) navigate('plan', { week: addDays(ws, dx < 0 ? 7 : -7) }); }, { passive: true });
   root.append(I(wrap));
+  root.append(...late);
 
   // semaine type
   root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ta semaine vidéo'), h('small', {}, 'à rebours depuis samedi'))));
