@@ -1,4 +1,4 @@
-// Effets : ressorts réels (CSS linear()), confettis, vibrations, sons, FLIP
+// Effets : ressorts amortis (CSS linear()), vibrations, sons, FLIP
 import { S } from './store.js';
 import { TYPES } from './data.js';
 
@@ -30,7 +30,8 @@ export function spring(stiffness = 260, damping = 22, mass = 1) {
   const out = { easing: `linear(${pts.join(',')})`, duration: Math.round(T * 1000) };
   cache.set(key, out); return out;
 }
-export const SPR = { soft: () => spring(300, 30), pop: () => spring(380, 22), bounce: () => spring(420, 15), slow: () => spring(160, 20) };
+// Ressorts amortis : ils se posent sans rebondir
+export const SPR = { soft: () => spring(320, 36), pop: () => spring(360, 34), bounce: () => spring(360, 34), slow: () => spring(200, 30) };
 
 export function setupSprings() {
   if (!CSS.supports('animation-timing-function', 'linear(0, 1)')) return;
@@ -98,39 +99,8 @@ export const sfx = {
   end: () => tone([[784, .2], [659, .2], [523, .35]]),
 };
 
-// ---------- Confettis (canvas 2D) ----------
-const cv = () => document.getElementById('fx');
-let parts = [], raf = 0, ctx, W = 0, Hh = 0, dpr = 1;
-function size() { const c = cv(); dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; Hh = innerHeight; c.width = W * dpr; c.height = Hh * dpr; ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
-addEventListener('resize', () => { if (parts.length) size(); });
-function loop(t0) {
-  ctx.clearRect(0, 0, W, Hh);
-  parts = parts.filter(p => p.life > 0 && p.y < Hh + 40);
-  for (const p of parts) {
-    p.vy += p.g; p.vx *= p.drag; p.vy *= p.drag; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= 1;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color;
-    if (p.shape === 0) ctx.fillRect(-p.s, -p.s * .5, p.s * 2, p.s);
-    else if (p.shape === 1) { ctx.beginPath(); ctx.arc(0, 0, p.s * .8, 0, 7); ctx.fill(); }
-    else { ctx.beginPath(); ctx.moveTo(0, -p.s); ctx.lineTo(p.s, p.s); ctx.lineTo(-p.s, p.s); ctx.closePath(); ctx.fill(); }
-    ctx.restore();
-  }
-  if (parts.length) raf = requestAnimationFrame(loop); else { raf = 0; ctx.clearRect(0, 0, W, Hh); }
-}
-export function typeColors(type) {
-  const base = getComputedStyle(document.documentElement).getPropertyValue('--c-' + type).trim() || TYPES[type]?.color || '#FF6B5B';
-  return [base, '#FFC21A', '#ffffff', base, '#FF4FA3'];
-}
-export function confetti({ x = innerWidth / 2, y = innerHeight / 2, count = 36, colors = ['#FF6B5B', '#FFC21A', '#8B5CF6', '#43C85B', '#2F7BFF', '#FF4FA3'], power = 9, spread = Math.PI * 2, angle = -Math.PI / 2 } = {}) {
-  if (reduced()) return;
-  if (!ctx) size();
-  for (let i = 0; i < count; i++) {
-    const a = angle + (Math.random() - .5) * spread, v = power * (.4 + Math.random() * .8);
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .32, drag: .985, rot: Math.random() * 6, vr: (Math.random() - .5) * .35, s: 3 + Math.random() * 4.5, life: 70 + Math.random() * 50, color: colors[i % colors.length], shape: (Math.random() * 3) | 0 });
-  }
-  if (!raf) raf = requestAnimationFrame(loop);
-}
-export function fireworks() {
-  if (reduced()) return;
-  for (let i = 0; i < 6; i++) setTimeout(() => confetti({ x: innerWidth * (.15 + Math.random() * .7), y: innerHeight * (.2 + Math.random() * .3), count: 38, power: 8 }), i * 260);
-  setTimeout(() => confetti({ x: innerWidth / 2, y: innerHeight * .85, count: 90, power: 16, spread: 1.2 }), 100);
-}
+// ---------- Retours visuels de réussite ----------
+// Pas de confettis : la réussite se voit sur la ligne du jour et dans le message.
+export function typeColors(type) { return [getComputedStyle(document.documentElement).getPropertyValue('--c-' + type).trim() || TYPES[type]?.color || '#1F5C4A']; }
+export function confetti() { }
+export function fireworks() { }

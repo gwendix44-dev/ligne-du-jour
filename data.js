@@ -1,25 +1,24 @@
 // Données de référence : types de tâches, exercices, séances, défis, badges, niveaux
 export const TYPES = {
-  morning: { label: 'Lever & routine', short: 'Routine', color: '#FFC21A' },
-  work: { label: 'Travail & mission', short: 'Travail', color: '#B07A3B' },
-  meal: { label: 'Repas', short: 'Repas', color: '#43C85B' },
-  sport: { label: 'Sport', short: 'Sport', color: '#FF6B5B' },
-  edit: { label: 'Montage vidéo', short: 'Montage', color: '#8B5CF6' },
-  social: { label: 'Publications', short: 'Posts', color: '#FF4FA3' },
-  project: { label: 'Projets', short: 'Projets', color: '#2F7BFF' },
-  walk: { label: 'Sortie, marche', short: 'Sortie', color: '#10C2A6' },
-  tidy: { label: 'Rangement', short: 'Rangement', color: '#FF9029' },
-  chill: { label: 'Film & détente', short: 'Détente', color: '#5B5FE6' },
-  night: { label: 'Soirée & coucher', short: 'Soirée', color: '#6DBBF0' },
-  travel: { label: 'Voyage & train', short: 'Voyage', color: '#18B8E8' },
-  busy: { label: 'Rendez-vous & occupé', short: 'Rdv', color: '#7A8BA8' },
+  morning: { label: 'Lever & routine', short: 'Routine', color: '#9ACFAB' },
+  work: { label: 'Travail & mission', short: 'Travail', color: '#A9BAD6' },
+  meal: { label: 'Repas', short: 'Repas', color: '#9ACFAB' },
+  sport: { label: 'Sport', short: 'Sport', color: '#9ACFAB' },
+  edit: { label: 'Montage vidéo', short: 'Montage', color: '#E6BE8F' },
+  social: { label: 'Publications', short: 'Posts', color: '#E6BE8F' },
+  project: { label: 'Projets', short: 'Projets', color: '#E6BE8F' },
+  walk: { label: 'Sortie, marche', short: 'Sortie', color: '#9ACFAB' },
+  tidy: { label: 'Rangement', short: 'Rangement', color: '#BBA9D3' },
+  chill: { label: 'Film & détente', short: 'Détente', color: '#BBA9D3' },
+  night: { label: 'Soirée & coucher', short: 'Soirée', color: '#BBA9D3' },
+  travel: { label: 'Voyage & train', short: 'Voyage', color: '#A9BAD6' },
+  busy: { label: 'Rendez-vous & occupé', short: 'Rdv', color: '#A9BAD6' },
 };
 export const TYPE_KEYS = Object.keys(TYPES);
 export const DEFAULT_DUR = { morning: 20, meal: 45, sport: 30, edit: 90, social: 15, project: 45, walk: 30, tidy: 20, chill: 60, night: 30, travel: 60, busy: 60, work: 240 };
 export const DAY_TYPES = {
   free: { label: 'Journée libre', desc: 'Programme complet : routine, sport, montage, sortie', icon: 'sun', t: 'morning' },
   busy: { label: 'Journée occupée', desc: "Seulement l'essentiel : repas, mini-routine, coucher", icon: 'bolt', t: 'tidy' },
-  trip: { label: 'Voyage', desc: 'Plusieurs jours, programme vide', icon: 'train', t: 'travel', hidden: true },
   travel: { label: 'Journée voyage', desc: 'Calé sur tes horaires de train', icon: 'train', t: 'travel' },
 };
 
@@ -105,7 +104,7 @@ export const SEED_IDEAS = [
   { net: 'tiktok', text: 'Un train qui passe au lever du soleil (15 secondes)' },
   { net: 'insta', text: 'Photo de train en lumière dorée' },
 ];
-export const NETWORKS = { youtube: { label: 'YouTube', icon: 'youtube', color: '#8B5CF6' }, tiktok: { label: 'TikTok', icon: 'tiktok', color: '#FF4FA3' }, insta: { label: 'Instagram', icon: 'insta', color: '#FF9029' } };
+export const NETWORKS = { youtube: { label: 'YouTube', icon: 'youtube', color: '#E6BE8F' }, tiktok: { label: 'TikTok', icon: 'tiktok', color: '#A9BAD6' }, insta: { label: 'Instagram', icon: 'insta', color: '#BBA9D3' } };
 
 // Étapes de production d'une vidéo
 export const STAGES = [{ k: 'idea', label: 'Idée' }, { k: 'shoot', label: 'Tournage' }, { k: 'edit', label: 'Montage' }, { k: 'thumb', label: 'Miniature' }, { k: 'pub', label: 'Publiée' }];

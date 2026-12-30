@@ -25,4 +25,4 @@ export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t);
 export const rnd = a => a[Math.floor(Math.random() * a.length)];
 export const seeded = (str) => { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; };
 export const plural = (n, s, p) => n > 1 ? (p || s + 's') : s;
-export const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Salut' : 'Bonsoir'; };
+export const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bonjour' : 'Bonsoir'; };

@@ -13,8 +13,7 @@ import { renderToday } from './today.js';
 import { renderPlanning } from './planning.js';
 import { renderVideos } from './videos.js';
 import { renderStats } from './stats.js';
-import { renderSettings, applyColors, applyTheme } from './settings.js';
-import { openQuiz, profile } from './soins.js';
+import { renderSettings, applyColors } from './settings.js';
 import { openOnboarding } from './onboarding.js';
 
 const TABS = [
@@ -33,7 +32,7 @@ function buildShell() {
   nav = h('nav', { class: 'nav', 'aria-label': 'Navigation' }, mk(TABS[0]), mk(TABS[1]),
     h('button', { class: 'orb', 'aria-label': 'Parler à l\'assistante', onclick: () => openAssistant({ autoListen: true }), html: icon('mic') }),
     mk(TABS[2]), mk(TABS[3]), h('span', { class: 'spacer' }), h('button', { class: 'tab', 'data-tab': 'settings', 'aria-label': 'Réglages', onclick: () => go('settings') }, h('span', { html: icon('gear') }), h('small', {}, 'Réglages')));
-  fab = h('button', { class: 'fab', onclick: () => openAdd({}), 'aria-label': 'Ajouter une tâche' }, h('span', { class: 'plus', html: icon('plus') }), h('span', {}, 'Ajouter'));
+  fab = h('button', { class: 'fab', onclick: () => openAdd({}), 'aria-label': 'Ajouter une tâche' }, h('span', { class: 'plus', html: icon('plus') }));
   app.append(root, nav, fab);
 }
 function mark() {
@@ -55,6 +54,8 @@ function go(tab, extra = {}) {
   vt(apply);
   try { history.replaceState(null, '', '#' + tab); } catch { }
 }
+// Le bouton d'ajout s'efface quand on fait défiler vers le bas, pour ne pas masquer les cases à cocher
+let lastY = 0; addEventListener('scroll', () => { const y = scrollY; if (fab) fab.classList.toggle('away', y > lastY + 4 && y > 160); if (y < lastY - 4 || y < 160) fab && fab.classList.remove('away'); lastY = y; }, { passive: true });
 document.addEventListener('navigate', e => { const { tab, ...rest } = e.detail || {}; go(tab, rest); });
 let raf = 0;
 document.addEventListener('data-changed', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { draw(false); scheduleReminders(); }); });
@@ -63,14 +64,14 @@ function startAssistantHooks() {
   const cur = () => { const d = getDay(today(), false); return d && d.tasks.find(t => !t.done && t.start + t.dur > new Date().getHours() * 60 + new Date().getMinutes()); };
   setHooks({
     openTimer: mode => openFocus({ mode: mode === 'quick' ? 'quick' : 'focus', task: cur(), date: today() }),
-    openWorkout: () => { },
+    openWorkout: id => { const t = (getDay(today(), false)?.tasks || []).find(x => x.workout && !x.done); openWorkout(id || t?.workout || 'A', { date: today(), taskId: t?.id }); },
     close: () => closeAllSheets(),
   });
 
 }
 
 function afterStart() {
-  if (S().planV !== 9) { regenerateFuture(); update(st => { st.planV = 9; }, { silent: true }); }
+  if (S().planV !== 8) { regenerateFuture(); update(st => { st.planV = 8; }, { silent: true }); }
   if (S().workV !== WORK_V) { importSchedule(WORK_TEXT, { replace: true }); update(st => { st.workV = WORK_V; }, { silent: true }); }
   ensureAdvent();
   const info = runCatchup();
@@ -86,15 +87,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function boot() {
-  applyMotionPrefs(); setupSprings(); applyColors(); applyTheme();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+  applyMotionPrefs(); setupSprings(); applyColors();
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyMotionPrefs);
   buildShell(); startAssistantHooks();
   const hash = location.hash.slice(1); if (RENDER[hash]) ctx = { tab: hash };
   const start = () => { afterStart(); draw(true); scheduleReminders(); };
   const b = $('.boot'); if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 500); }
-  const quizLater = () => { };
-  if (!S().onboarded) { draw(false); openOnboarding(() => { start(); quizLater(); }); } else { start(); quizLater(); }
+  if (!S().onboarded) { draw(false); openOnboarding(() => { start(); }); } else start();
   registerSW();
   // minuit passé : nouveau jour
   let lastDay = today(); setInterval(() => { if (today() !== lastDay) { lastDay = today(); afterStart(); draw(false); } }, 30000);

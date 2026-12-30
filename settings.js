@@ -9,17 +9,10 @@ import { loadVoices, voiceList, bestVoice, speak, respond, canSpeak, stopSpeakin
 import { applyMotionPrefs, sfx, buzz } from './fx.js';
 import { changed, navigate } from './sheets.js';
 import { regenerateFuture, importSchedule } from './engine.js';
-import { openSoins, openQuiz, profile } from './soins.js';
 
 export function applyColors() {
   const r = document.documentElement.style;
   TYPE_KEYS.forEach(k => { const c = S().settings.colors[k]; if (c) r.setProperty('--c-' + k, c); else r.removeProperty('--c-' + k); });
-}
-export function applyTheme() {
-  const t = S().settings.theme || 'auto'; const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#0E1020' : '#F7F2EA';
 }
 const save = (fn, rerender) => { update(st => fn(st.settings, st), { silent: true }); if (rerender) changed(); };
 
@@ -45,7 +38,7 @@ export function renderSettings(root, ctx) {
   root.append(I(card('Profil et rythme', 'sun',
     h('div', { class: 'field' }, h('label', {}, 'Prénom'), name),
     h('div', { class: 'field' }, h('label', {}, 'Heure de lever par défaut'), wake),
-    h('div', { class: 'field' }, h('label', {}, 'Jours de sport (toujours juste après le réveil)'), days),
+    h('div', { class: 'field' }, h('label', {}, 'Jours de sport (3 à 4 par semaine)'), days),
     h('div', { class: 'row' }, h('div', { class: 'field grow' }, h('label', {}, 'Instagram : compte 1'), ig1), h('div', { class: 'field grow' }, h('label', {}, 'compte 2'), ig2)),
     h('button', { class: 'btn soft block', 'data-t': 'project', onclick: async () => { if (await confirmBox({ title: 'Recréer les programmes à venir ?', text: 'Les journées à venir seront recalculées avec tes réglages. Les tâches ajoutées à la main sont conservées.', ok: 'Recréer' })) { regenerateFuture(); changed(); toast('Programmes à venir recréés', { icon: 'refresh' }); } }, html: `${icon('refresh')} Appliquer aux jours à venir` }))));
 
@@ -87,17 +80,11 @@ export function renderSettings(root, ctx) {
     canSpeak ? [h('div', { class: 'field' }, h('label', {}, 'Voix'), voiceSel), slider('Vitesse', 'rate', .8, 1.3, .02), slider('Hauteur', 'pitch', .8, 1.5, .02), h('button', { class: 'btn soft block', 'data-t': 'social', onclick: () => speak(`Salut ${s.name}, c'est ${S().settings.assistantName || 'Lia'}. On s'organise une belle journée ?`, { force: true }), html: `${icon('speaker')} Écouter la voix` })] : h('p', { class: 'warnline' }, 'Synthèse vocale indisponible sur ce navigateur.'),
     details('Une voix plus naturelle sur Android', h('p', {}, 'La voix est gratuite et vient de ton téléphone. Pour la meilleure qualité :'), h('ol', {}, h('li', {}, 'Paramètres Android, Système, Langues, Synthèse vocale.'), h('li', {}, 'Moteur : « Synthèse vocale Google ». Installe les données vocales françaises.'), h('li', {}, 'Choisis une voix féminine de qualité haute, puis sélectionne-la ci-dessus.')), h('p', {}, 'Ça reste de la synthèse vocale gratuite : on l\'entend, mais elle est agréable.')))));
 
-  // Corps et soins
-  root.append(I(card('Corps et soins', 'sparkle',
-    h('p', { class: 'muted', style: { fontWeight: 700, margin: 0 } }, profile().done ? 'Ton profil est enregistré. Les soins du matin apparaissent dans le ticket Douche.' : 'Réponds à 10 questions pour des conseils adaptés (peau, cheveux, alimentation).'),
-    h('div', { class: 'row' }, h('button', { class: 'btn grow', onclick: () => openSoins(), html: `${icon('bulb')} Mes fiches` }), h('button', { class: 'btn soft grow', onclick: () => openQuiz(() => changed()) }, profile().done ? 'Refaire le quiz' : 'Faire le quiz')))));
-
   // Apparence
   const colors = h('div', { class: 'colorgrid' }, ...TYPE_KEYS.map(k => { const c = h('input', { type: 'color', value: st.colors[k] || TYPES[k].color, 'aria-label': 'Couleur ' + TYPES[k].label }); c.oninput = () => { save(x => { x.colors[k] = c.value; }); applyColors(); }; return h('label', { class: 'cpick', 'data-t': k }, c, h('span', {}, TYPES[k].short)); }));
   const motion = segmented([{ v: 'auto', l: 'Auto' }, { v: 'on', l: 'Complètes' }, { v: 'off', l: 'Sobres' }], st.motion, v => { save(x => { x.motion = v; }); applyMotionPrefs(); });
-  root.append(I(card('Apparence et retours', 'sparkle',
+  root.append(I(card('Apparence et retours', 'sliders',
     h('div', { class: 'field' }, h('label', {}, 'Couleurs des types de tâches'), colors, h('button', { class: 'btn ghost sm', style: { justifySelf: 'start' }, onclick: () => { save(x => { x.colors = {}; }); applyColors(); changed(); } }, 'Rétablir les couleurs')),
-    h('div', { class: 'field' }, h('label', {}, 'Thème'), segmented([{ v: 'auto', l: 'Auto' }, { v: 'light', l: 'Clair' }, { v: 'dark', l: 'Sombre' }], st.theme || 'auto', v => { save(x => { x.theme = v; }); applyTheme(); })),
     h('div', { class: 'field' }, h('label', {}, 'Animations'), motion),
     toggle('Sons doux', 'Un petit son quand tu valides une tâche', st.sound, v => save(x => { x.sound = v; })),
     toggle('Vibrations', 'Retour tactile discret', st.haptics, v => save(x => { x.haptics = v; })))));
@@ -112,13 +99,13 @@ export function renderSettings(root, ctx) {
   const imp = h('textarea', { class: 'input', rows: 6, placeholder: '2026-12-06 16:09-19:14 | Paris Montparnasse → Nantes', 'aria-label': 'Planning à importer', style: { height: 'auto', fontSize: '14px' } });
   root.append(I(card('Importer mon planning de travail', 'calendar', h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Colle une mission par ligne : date, heures de début et de fin, puis | et une note. Elles sont ajoutées comme « Travail ».'), imp,
     h('button', { class: 'btn block', onclick: () => { const r = importSchedule(imp.value); changed(); if (r.n) imp.value = ''; toast(r.n || r.skipped || r.errors.length ? `${r.n} mission${r.n > 1 ? 's' : ''} ajoutée${r.n > 1 ? 's' : ''}${r.skipped ? `, ${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''} ou passée${r.skipped > 1 ? 's' : ''}` : ''}${r.errors.length ? `, ligne${r.errors.length > 1 ? 's' : ''} ${r.errors.join(', ')} illisible${r.errors.length > 1 ? 's' : ''}` : ''}` : 'Rien à importer', { icon: r.n ? 'check' : 'info' }); }, html: `${icon('check')} Importer` }))));
-  root.append(I(card('Calendrier de l\'avent', 'sparkle', toggle('Avent Instagram (1er au 24 décembre)', 'Un post par compte chaque jour, créé la veille. Si demain tu voyages, tu les programmes la veille.', st.advent !== false, v => { save(x => { x.advent = v; }); }), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Les comptes sont ceux nommés dans « Profil et rythme » (par défaut Train et Avion).'))));
+  root.append(I(card('Calendrier de l\'avent', 'calendar', toggle('Avent Instagram (1er au 24 décembre)', 'Un post par compte chaque jour, créé la veille. Si demain tu voyages, tu les programmes la veille.', st.advent !== false, v => { save(x => { x.advent = v; }); }), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Les comptes sont ceux nommés dans « Profil et rythme » (par défaut Train et Avion).'))));
   root.append(I(card('Chaîne YouTube', 'youtube', h('div', { class: 'field' }, h('label', {}, 'Dernière vidéo publiée (avant l\'appli)'), lastPub), h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Sert à te prévenir quand ça fait plus de 7 jours.'))));
 
   // Données
   const file = h('input', { type: 'file', accept: 'application/json', class: 'hidden', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { importData(await f.text()); toast('Données restaurées', { icon: 'upload' }); applyColors(); navigate('today'); } catch (err) { toast('Fichier invalide', { icon: 'info' }); } } });
   root.append(I(card('Tes données', 'download', h('p', { class: 'muted', style: { fontWeight: 700 } }, 'Tout reste sur ce téléphone. Exporte un fichier pour changer d\'appareil ou faire une sauvegarde.'),
     h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', onclick: () => { const blob = new Blob([exportData()], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(blob), download: `ligne-du-jour-${today()}.json` }); document.body.append(a); a.click(); a.remove(); toast('Sauvegarde téléchargée', { icon: 'download' }); }, html: `${icon('download')} Exporter` }), h('button', { class: 'btn ghost grow', onclick: () => file.click(), html: `${icon('upload')} Importer` })), file,
-    h('button', { class: 'btn ghost block', style: { color: 'var(--c-sport)' }, onclick: async () => { if (await confirmBox({ title: 'Tout effacer ?', text: 'Toutes tes tâches, séries, vidéos et réglages seront supprimés de ce téléphone. Exporte d\'abord une sauvegarde si besoin.', ok: 'Tout effacer', danger: true })) resetAll(); }, html: `${icon('trash')} Tout effacer` }))));
+    h('button', { class: 'btn ghost block', style: { color: 'var(--danger)' }, onclick: async () => { if (await confirmBox({ title: 'Tout effacer ?', text: 'Toutes tes tâches, séries, vidéos et réglages seront supprimés de ce téléphone. Exporte d\'abord une sauvegarde si besoin.', ok: 'Tout effacer', danger: true })) resetAll(); }, html: `${icon('trash')} Tout effacer` }))));
   root.append(I(h('p', { class: 'muted', style: { textAlign: 'center', fontWeight: 700, fontSize: '13px', margin: '18px 0' } }, 'Ligne du jour · données stockées uniquement sur cet appareil')));
 }

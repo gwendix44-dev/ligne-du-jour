@@ -30,7 +30,7 @@ function prod(body) {
   const made = s.videos.filter(v => month(v.editedAt) || month(v.publishedAt)).length; const goal = s.videoGoal;
   const C = 2 * Math.PI * 30;
   body.append(h('section', { class: 'card vhead' },
-    h('div', { class: 'vring' }, h('svg', { viewBox: '0 0 76 76' }, h('circle', { cx: 38, cy: 38, r: 30, fill: 'none', stroke: 'var(--line)', 'stroke-width': 9 }), h('circle', { cx: 38, cy: 38, r: 30, fill: 'none', stroke: 'var(--c-edit)', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': C * (1 - Math.min(1, made / Math.max(1, goal))), transform: 'rotate(-90 38 38)' })), h('b', {}, `${made}`)),
+    h('div', { class: 'vring' }, h('svg', { viewBox: '0 0 76 76' }, h('circle', { cx: 38, cy: 38, r: 30, fill: 'none', stroke: 'var(--line)', 'stroke-width': 9 }), h('circle', { cx: 38, cy: 38, r: 30, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': C * (1 - Math.min(1, made / Math.max(1, goal))), transform: 'rotate(-90 38 38)' })), h('b', {}, `${made}`)),
     h('div', { class: 'grow' }, h('h3', {}, 'Vidéos montées ce mois'), h('p', { class: 'muted', style: { fontWeight: 700, fontSize: '14px' } }, `Objectif : ${goal}`),
       lp == null || lp > 7 ? h('p', { class: 'warnline' }, h('i', { html: icon('bell', 15) }), lp == null ? 'Aucune vidéo publiée enregistrée' : `Dernière vidéo il y a ${lp} jours`) : h('p', { class: 'okline' }, h('i', { html: icon('check', 15) }), `Dernière vidéo il y a ${lp} ${lp > 1 ? 'jours' : 'jour'}`)),
     h('div', { class: 'goalstep' }, h('button', { 'aria-label': 'Objectif moins', onclick: () => { update(st => { st.videoGoal = Math.max(1, st.videoGoal - 1); }); changed(); } }, '−'), h('button', { 'aria-label': 'Objectif plus', onclick: () => { update(st => { st.videoGoal = Math.min(12, st.videoGoal + 1); }); changed(); } }, '+'))));
@@ -62,11 +62,11 @@ function advance(id, board, draw) {
   sfx.pop(); buzz(15);
   const v = S().videos.find(x => x.id === id); const el = board.querySelector(`[data-id="${id}"]`);
   if (el) springAnim(el, [{ transform: 'scale(.9)' }, { transform: 'scale(1.05)', offset: .6 }, { transform: 'scale(1)' }], { kind: 'bounce' });
-  if (edited) { confetti({ count: 40, colors: ['#8B5CF6', '#FFC21A', '#fff'] }); toast('Montage terminé : +40 points', { icon: 'clapper', type: 'edit' }); }
+  if (edited) { confetti({ count: 40, colors: ['#E6BE8F', '#FF8A3D', '#fff'] }); toast('Montage terminé : +40 points', { icon: 'clapper', type: 'edit' }); }
   if (published) {
     fireworks(); sfx.done();
     const d = getDay(today(), false); const t = d && d.tasks.find(x => x.tag === 'ytpub' && !x.done); if (t) toggleTask(today(), t.id, true);
-    const p = checkProgress(); setTimeout(() => celebrate({ title: 'Vidéo publiée !', text: `« ${v.title} » est en ligne. +100 points.`, type: 'edit', ic: 'youtube' }), 500);
+    const p = checkProgress(); setTimeout(() => celebrate({ title: 'Vidéo publiée', text: `« ${v.title} » est en ligne. +100 points.`, type: 'edit', ic: 'youtube' }), 500);
     p.newBadges.forEach((b, i) => setTimeout(() => celebrate({ title: b.name, text: b.desc, type: b.t, ic: b.icon }), 1400 + i * 400));
   } else if (edited) checkProgress();
   changed(true);
@@ -83,7 +83,7 @@ function openVideo(id) {
       const note = h('textarea', { class: 'input', placeholder: 'Notes : plans, musique, idées de miniature…' }); note.value = draft.note || ''; note.oninput = () => draft.note = note.value;
       const stages = h('div', { class: 'stagepick' }, ...STAGES.map((st, i) => h('button', { 'aria-pressed': String(draft.stage === i), disabled: v && v.stage === 4 && i < 4, onclick: () => { draft.stage = i; stages.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i))); } }, st.label)));
       inner.append(h('div', { class: 'field' }, h('label', {}, 'Titre'), title), h('div', { class: 'field' }, h('label', {}, 'Format'), fmts), h('div', { class: 'field' }, h('label', {}, 'Étape'), stages), h('div', { class: 'field' }, h('label', {}, 'Date de sortie visée'), date), h('div', { class: 'field' }, h('label', {}, 'Notes'), note),
-        h('div', { class: 'row' }, v ? h('button', { class: 'btn ghost grow', style: { color: 'var(--c-sport)' }, onclick: async () => { api.close(); update(st => { st.videos = st.videos.filter(x => x.id !== id); }); changed(); }, html: `${icon('trash')} Supprimer` }) : null,
+        h('div', { class: 'row' }, v ? h('button', { class: 'btn ghost grow', style: { color: 'var(--danger)' }, onclick: async () => { api.close(); update(st => { st.videos = st.videos.filter(x => x.id !== id); }); changed(); }, html: `${icon('trash')} Supprimer` }) : null,
           h('button', { class: 'btn grow', onclick: () => {
             if (!draft.title.trim()) { title.focus(); return toast('Donne un titre à ta vidéo', { icon: 'info' }); }
             let pub = false, edt = false;
@@ -91,7 +91,7 @@ function openVideo(id) {
               if (v) { const x = st.videos.find(z => z.id === id); const old = x.stage; Object.assign(x, { title: draft.title.trim(), format: draft.format, target: draft.target, note: draft.note, stage: draft.stage }); if (x.stage >= 3 && !x.editedAt) { x.editedAt = Date.now(); edt = true; st.xp += 40; } if (x.stage === 4 && !x.publishedAt) { x.publishedAt = Date.now(); pub = true; st.xp += 100; } }
               else { const x = { id: uid(), title: draft.title.trim(), format: draft.format, target: draft.target, note: draft.note, stage: draft.stage, createdAt: Date.now() }; if (x.stage >= 3) { x.editedAt = Date.now(); } if (x.stage === 4) x.publishedAt = Date.now(); st.videos.unshift(x); }
             });
-            api.close(); sfx.pop(); const p = checkProgress(); if (pub) { fireworks(); celebrate({ title: 'Vidéo publiée !', text: '+100 points', type: 'edit', ic: 'youtube' }); } p.newBadges.forEach(b => celebrate({ title: b.name, text: b.desc, type: b.t, ic: b.icon })); changed();
+            api.close(); sfx.pop(); const p = checkProgress(); if (pub) { fireworks(); celebrate({ title: 'Vidéo publiée', text: '+100 points', type: 'edit', ic: 'youtube' }); } p.newBadges.forEach(b => celebrate({ title: b.name, text: b.desc, type: b.t, ic: b.icon })); changed();
           }, html: `${icon('check')} Enregistrer` })));
       if (!v) setTimeout(() => title.focus(), 350);
     },
@@ -102,7 +102,7 @@ function openVideo(id) {
 function ideas(body, root) {
   let net = 'youtube', filter = 'all';
   const input = h('input', { class: 'input', placeholder: 'Une idée de vidéo ou de post…', 'aria-label': 'Nouvelle idée', enterkeyhint: 'done' });
-  const mic = h('button', { class: 'iconbtn', 'aria-label': 'Dicter une idée', html: icon('mic'), onclick: () => { if (!canListen) return toast('Dictée indisponible ici', { icon: 'mic' }); mic.style.background = 'var(--c-sport)'; mic.style.color = '#fff'; listenOnce({ onInterim: t => { input.value = t; }, onFinal: t => { input.value = t; add(); }, onEnd: () => { mic.style.background = ''; mic.style.color = ''; } }); } });
+  const mic = h('button', { class: 'iconbtn', 'aria-label': 'Dicter une idée', html: icon('mic'), onclick: () => { if (!canListen) return toast('Dictée indisponible ici', { icon: 'mic' }); mic.style.background = 'var(--accent)'; mic.style.color = '#fff'; listenOnce({ onInterim: t => { input.value = t; }, onFinal: t => { input.value = t; add(); }, onEnd: () => { mic.style.background = ''; mic.style.color = ''; } }); } });
   const nets = h('div', { class: 'netpick' }, ...Object.entries(NETWORKS).map(([k, n]) => h('button', { 'aria-pressed': String(k === net), 'data-n': k, onclick: () => { net = k; nets.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.n === k))); } }, h('i', { html: icon(n.icon, 16) }), n.label)));
   const list = h('div', { class: 'ideas' });
   const filters = h('div', { class: 'ass-chips' }, ...[['all', 'Tout'], ...Object.entries(NETWORKS).map(([k, n]) => [k, n.label])].map(([k, l]) => h('button', { class: 'chip', 'aria-pressed': String(k === filter), onclick: e => { filter = k; filters.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); draw(); } }, l)));

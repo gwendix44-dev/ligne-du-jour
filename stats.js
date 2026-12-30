@@ -7,16 +7,15 @@ import { weekData, globalStats, streakOverall, streakNet, streakYoutube, dayStat
 import { today, addDays, weekStart, pd, MONTHS, DAYS_S, fmt, fmtDur, daysBetween } from './util.js';
 import { openBilan, navigate, changed } from './sheets.js';
 import { springAnim, sfx, buzz } from './fx.js';
-import { renderCorps } from './soins.js';
 
 export function renderStats(root, ctx) {
   root.className = 'screen stats' + (ctx.enter ? ' enter' : ''); root.innerHTML = '';
   let idx = 0; const I = el => { el.style.setProperty('--i', idx++); return el; };
   const sub = ctx.sub || 'week';
-  root.append(I(h('header', { class: 'top' }, h('div', { class: 'who' }, h('div', {}, h('div', { class: 'kicker' }, 'Ta progression'), h('h1', {}, sub === 'week' ? 'Statistiques' : sub === 'sleep' ? 'Sommeil' : sub === 'corps' ? 'Corps' : 'Niveaux'))))));
-  root.append(I(segmented([{ v: 'week', l: 'Semaine' }, { v: 'sleep', l: 'Sommeil' }, { v: 'corps', l: 'Corps' }, { v: 'levels', l: 'Niveaux' }], sub, v => navigate('stats', { sub: v }))));
+  root.append(I(h('header', { class: 'top' }, h('div', { class: 'who' }, h('div', {}, h('div', { class: 'kicker' }, 'Ta progression'), h('h1', {}, sub === 'week' ? 'Statistiques' : sub === 'sleep' ? 'Sommeil' : 'Niveaux'))))));
+  root.append(I(segmented([{ v: 'week', l: 'Semaine' }, { v: 'sleep', l: 'Sommeil' }, { v: 'levels', l: 'Niveaux' }], sub, v => navigate('stats', { sub: v }))));
   const body = h('div', { class: 'sbody' }); root.append(I(body));
-  if (sub === 'week') week(body, ctx); else if (sub === 'sleep') sleep(body); else if (sub === 'corps') renderCorps(body); else levels(body);
+  if (sub === 'week') week(body, ctx); else if (sub === 'sleep') sleep(body); else levels(body);
 }
 
 const ring = (pct, size, stroke, color, label) => {
@@ -30,9 +29,9 @@ function week(body, ctx) {
   const a = pd(ws), b = pd(addDays(ws, 6)); const range = `${a.getDate()} ${MONTHS[a.getMonth()].slice(0, 4)}. – ${b.getDate()} ${MONTHS[b.getMonth()].slice(0, 4)}.`;
   body.append(h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('button', { class: 'iconbtn', 'aria-label': 'Semaine précédente', onclick: () => navigate('stats', { sub: 'week', week: addDays(ws, -7) }), html: icon('left') }), h('b', { style: { font: '600 18px var(--f-display)' } }, ws === weekStart(today()) ? 'Cette semaine' : range), h('button', { class: 'iconbtn', 'aria-label': 'Semaine suivante', onclick: () => navigate('stats', { sub: 'week', week: addDays(ws, 7) }), html: icon('right') })));
   const pct = w.pct;
-  body.append(h('section', { class: 'card heroring' }, ring(pct, 150, 16, pct >= .6 ? 'var(--c-meal)' : 'var(--c-sport)', h('div', { class: 'rl' }, h('b', {}, Math.round(pct * 100), h('sup', {}, '%')), h('span', {}, 'complété'))),
+  body.append(h('section', { class: 'card heroring' }, ring(pct, 150, 16, pct >= .6 ? 'var(--accent)' : 'var(--ink-3)', h('div', { class: 'rl' }, h('b', {}, Math.round(pct * 100), h('sup', {}, '%')), h('span', {}, 'complété'))),
     h('div', { class: 'grow' }, h('h3', {}, `${w.done} tâches sur ${w.total}`), h('p', { class: 'muted', style: { fontWeight: 700, margin: '4px 0 12px' } }, pct >= .75 ? 'Excellente semaine.' : pct >= .5 ? 'Bonne dynamique, continue.' : 'Une semaine à rattraper.'), h('button', { class: 'btn sm', onclick: () => openBilan(ws), html: `${icon('chart')} Bilan de la semaine` }))));
-  body.append(h('div', { class: 'kpis' }, ...[['dumbbell', w.sport, 'séances de sport', 'sport'], ['clapper', w.editH.toFixed(1).replace('.', ',') + ' h', 'de montage', 'edit'], ['tiktok', w.tiktok, 'posts TikTok', 'social'], ['insta', w.insta, 'posts Instagram', 'tidy']].map(([ic, v, l, t]) => h('div', { class: 'kpi', 'data-t': t }, h('span', { class: 'ico', html: icon(ic) }), h('b', {}, String(v)), h('span', {}, l)))));
+  body.append(h('div', { class: 'kpis' }, ...[['dumbbell', w.sport, w.sport > 1 ? 'séances de sport' : 'séance de sport', 'sport'], ['clapper', w.editH.toFixed(1).replace('.', ',') + ' h', 'de montage', 'edit'], ['tiktok', w.tiktok, w.tiktok > 1 ? 'posts TikTok' : 'post TikTok', 'social'], ['insta', w.insta, 'posts Instagram', 'tidy']].map(([ic, v, l, t]) => h('div', { class: 'kpi', 'data-t': t }, h('span', { class: 'ico', html: icon(ic) }), h('b', {}, String(v)), h('span', {}, l)))));
   // barres empilées par jour
   const max = Math.max(60, ...w.days.map(d => Object.values(d.byType).reduce((x, y) => x + y, 0)));
   const bars = h('div', { class: 'stackbars' });
@@ -58,9 +57,9 @@ function sleep(body) {
   const pts = data.map((p, i) => p.v.bed != null ? [x(i), y(p.v.bed), p.v.bed] : null);
   let path = ''; pts.forEach((p, i) => { if (!p) return; path += (path ? 'L' : 'M') + p[0] + ' ' + p[1]; });
   const svg = h('svg', { viewBox: `0 0 ${W} ${H}`, class: 'sleepchart', role: 'img', 'aria-label': 'Heure de coucher sur 7 nuits' },
-    ...[[-60, '23:00'], [0, '00:00'], [60, '01:00'], [120, '02:00']].map(([m, l]) => h('g', {}, h('line', { x1: 0, x2: W, y1: y(m), y2: y(m), stroke: m === 0 ? 'var(--c-meal)' : 'var(--line)', 'stroke-width': m === 0 ? 2.5 : 1, 'stroke-dasharray': m === 0 ? '' : '4 5' }), h('text', { x: 2, y: y(m) - 4, 'font-size': 10, 'font-weight': 800, fill: 'var(--ink-3)' }, l))),
-    path ? h('path', { d: path, fill: 'none', stroke: 'var(--c-chill)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }) : null,
-    ...pts.map(p => p ? h('circle', { cx: p[0], cy: p[1], r: 6.5, fill: p[2] <= 30 ? 'var(--c-meal)' : 'var(--c-sport)', stroke: '#fff', 'stroke-width': 3 }) : null),
+    ...[[-60, '23:00'], [0, '00:00'], [60, '01:00'], [120, '02:00']].map(([m, l]) => h('g', {}, h('line', { x1: 0, x2: W, y1: y(m), y2: y(m), stroke: m === 0 ? 'var(--accent)' : 'var(--line)', 'stroke-width': m === 0 ? 2.5 : 1, 'stroke-dasharray': m === 0 ? '' : '4 5' }), h('text', { x: 2, y: y(m) - 4, 'font-size': 10, 'font-weight': 800, fill: 'var(--ink-3)' }, l))),
+    path ? h('path', { d: path, fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }) : null,
+    ...pts.map(p => p ? h('circle', { cx: p[0], cy: p[1], r: 6.5, fill: p[2] <= 30 ? 'var(--accent)' : 'var(--danger)', stroke: 'var(--bg)', 'stroke-width': 3 }) : null),
     ...data.map((p, i) => h('text', { x: x(i), y: H - 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: 'var(--ink-2)' }, DAYS_S[pd(p.d).getDay()])));
   body.append(h('section', { class: 'card' }, h('h3', {}, 'Heure de coucher, 7 dernières nuits'), svg, !beds.length ? h('p', { class: 'muted', style: { fontWeight: 700 } }, 'Note ton coucher chaque soir avec « Je me couche » pour voir ta courbe.') : null));
   const gap = beds.length ? avg(beds) : null;
@@ -80,7 +79,7 @@ function sleep(body) {
 // ---------- Niveaux & badges ----------
 function levels(body) {
   const xp = S().xp; const lvl = levelOf(xp); const lo = xpForLevel(lvl), hi = xpForLevel(lvl + 1);
-  body.append(h('section', { class: 'card heroring lvl' }, ring((xp - lo) / (hi - lo), 150, 16, 'var(--c-morning)', h('div', { class: 'rl' }, h('b', {}, String(lvl)), h('span', {}, 'niveau'))),
+  body.append(h('section', { class: 'card heroring lvl' }, ring((xp - lo) / (hi - lo), 150, 16, 'var(--accent)', h('div', { class: 'rl' }, h('b', {}, String(lvl)), h('span', {}, 'niveau'))),
     h('div', { class: 'grow' }, h('h3', {}, levelTitle(lvl)), h('p', { class: 'muted', style: { fontWeight: 700, margin: '4px 0 0' } }, `${xp} points`), h('p', { class: 'muted', style: { fontWeight: 700 } }, `Encore ${hi - xp} pour devenir ${levelTitle(lvl + 1)}`))));
   body.append(h('div', { class: 'ladder' }, ...LEVEL_TITLES.map((t, i) => h('div', { class: 'rung' + (i + 1 <= lvl ? ' on' : '') + (i + 1 === lvl ? ' cur' : '') }, h('i', {}, String(i + 1)), h('span', {}, t)))));
   const gs = globalStats(); gs.bestStreak = S().bestStreak;

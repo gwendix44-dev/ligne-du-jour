@@ -1,14 +1,13 @@
 // Écran « Aujourd'hui » : jauge-voie ferrée, billets de tâches, défi, alertes
 import { S, update } from './store.js';
 import { h, ico, toast, celebrate } from './ui.js';
-import { icon, TYPE_ICON, trainSVG, flagSVG, emptyArt } from './art.js';
+import { icon, TYPE_ICON, emptyArt } from './art.js';
 import { TYPES, DAY_TYPES, WORKOUTS, levelOf, levelTitle, xpForLevel } from './data.js';
 import { getDay, dayStats, toggleTask, toggleSub, checkProgress, undoAdapt, streakOverall, streakNet, streakYoutube, getChallenge, rerollChallenge, completeChallenge, logSleep, lastPublishedDays } from './engine.js';
 import { today, nowMin, fmt, fmtDur, addDays, longDate, cap, greeting, dow, daysBetween, pd } from './util.js';
 import { confetti, fireworks, sfx, buzz, springAnim, typeColors, flip, reduced, vt } from './fx.js';
 import { openAdd, openTaskEditor, openDayType, openTempted, openWorkoutPicker, openBilan, openGapFiller, changed, navigate } from './sheets.js';
-import { openFocus } from './timer.js';
-import { openSoins, addWater } from './soins.js';
+import { openFocus, openWorkout } from './timer.js';
 
 let ticker = null;
 
@@ -24,7 +23,7 @@ export function renderToday(root, ctx) {
   const s = S(); const lvl = levelOf(s.xp);
   const flameN = streakOverall();
   const lvlChip = h('button', { class: 'chip', onclick: () => navigate('stats', { sub: 'levels' }), 'aria-label': 'Niveau' }, h('span', { html: icon('star') }), `Niv. ${lvl}`);
-  const flameChip = h('button', { class: 'chip', onclick: () => navigate('stats', { sub: 'week' }), 'aria-label': 'Série de jours' }, h('span', { class: 'flame', style: { color: flameN ? 'var(--c-sport)' : 'var(--ink-3)' }, html: icon('flame') }), String(flameN));
+  const flameChip = h('button', { class: 'chip', onclick: () => navigate('stats', { sub: 'week' }), 'aria-label': 'Série de jours' }, h('span', { class: 'flame', style: { color: flameN ? 'var(--accent)' : 'var(--ink-3)' }, html: icon('flame') }), String(flameN));
   const top = I(h('header', { class: 'top' },
     h('div', { class: 'who' }, h('button', { class: 'avatar-btn', 'aria-label': 'Réglages', onclick: () => navigate('settings'), html: icon('gear') }),
       h('div', { style: { minWidth: 0 } }, h('div', { class: 'kicker' }, cap(longDate(date))), h('h1', {}, isToday ? `${greeting()} ${s.name}` : (daysBetween(today(), date) === 1 ? 'Demain' : daysBetween(today(), date) === -1 ? 'Hier' : 'Ce jour-là')))),
@@ -40,7 +39,7 @@ export function renderToday(root, ctx) {
   const dt = DAY_TYPES[d.type];
   root.append(I(h('div', { class: 'daybar' },
     h('button', { class: 'iconbtn', 'aria-label': 'Jour précédent', onclick: () => navigate('today', { date: addDays(date, -1), dir: -1 }), html: icon('left') }),
-    h('button', { class: 'daytype-chip', 'data-t': dt.t, onclick: () => openDayType(date) }, h('span', { class: 'bub', html: icon(dt.icon) }), h('span', {}, h('b', {}, d.type === 'trip' ? ((S().trips || []).find(x => x.id === d.tripId)?.title || 'Voyage') : dt.label), h('small', {}, d.type === 'trip' ? (() => { const tp = (S().trips || []).find(x => x.id === d.tripId); return tp ? `${tp.start.slice(8)}/${tp.start.slice(5, 7)} → ${tp.end.slice(8)}/${tp.end.slice(5, 7)}` : 'Voyage'; })() : d.type === 'travel' && d.travel ? `Train ${fmt(d.travel.dep)} → ${fmt(d.travel.arr)}` : 'Toucher pour changer')), h('span', { class: 'chev', html: icon('down') })),
+    h('button', { class: 'daytype-chip', 'data-t': dt.t, onclick: () => openDayType(date) }, h('span', { class: 'bub', html: icon(dt.icon) }), h('span', {}, h('b', {}, dt.label), h('small', {}, d.type === 'travel' && d.travel ? `Train ${fmt(d.travel.dep)} → ${fmt(d.travel.arr)}` : 'Toucher pour changer')), h('span', { class: 'chev', html: icon('down') })),
     h('button', { class: 'iconbtn', 'aria-label': 'Jour suivant', onclick: () => navigate('today', { date: addDays(date, 1), dir: 1 }), html: icon('right') }))));
   if (!isToday) root.lastChild.append(h('button', { class: 'btn soft sm backtoday', onclick: () => navigate('today', { date: today() }) }, "Aujourd'hui"));
 
@@ -49,11 +48,11 @@ export function renderToday(root, ctx) {
   const gauge = buildGauge(d, st0, date);
   root.append(I(gauge.el));
   root.append(I(h('div', { class: 'quickrow' },
-    h('button', { class: 'btn ghost', style: { color: 'var(--c-sport)' }, onclick: openTempted, html: `${icon('phoneoff')} Je suis tenté` }),
+    h('button', { class: 'btn ghost', onclick: openTempted, html: `${icon('phoneoff')} Je suis tenté` }),
     h('button', { class: 'btn ghost', onclick: () => openFocus({ mode: 'quick', task: currentOf(d)?.cur || currentOf(d)?.next, date }), html: `${icon('bolt')} Juste 2 min` }))));
 
   // ----- alertes -----
-  const alerts = buildAlerts(d, date, isToday); if (alerts) root.append(I(alerts));
+  const alerts = buildAlerts(d, date, isToday);
 
   // ----- champ d'ajout -----
   root.append(I(h('button', { class: 'addfield', onclick: () => openAdd({ date: undefined }), 'aria-label': "Ajouter une tâche" }, h('span', { class: 'plus', html: icon('plus') }), h('span', {}, "J'ai envie de faire…"), h('span', { class: 'mic', html: icon('mic') }))));
@@ -64,6 +63,7 @@ export function renderToday(root, ctx) {
   layout.append(main, side);
   root.append(layout);
 
+  if (alerts) side.append(I(alerts));
   // défi du jour
   if (isToday) side.append(buildChallenge());
   // séance / sommeil / séries
@@ -98,9 +98,9 @@ export function renderToday(root, ctx) {
       confetti({ x, y, count: 26, power: 7, colors: typeColors(res.t.type) }); sfx.check(); buzz(18);
       floatXp(x, y, res.t.xp || 0);
       const p = checkProgress();
-      if (res.dayComplete) { setTimeout(() => { fireworks(); sfx.done(); buzz([30, 50, 30, 50, 120]); gauge.el.classList.add('complete'); toast('Journée terminée ! Le train arrive en gare.', { icon: 'train', type: 'travel', ms: 4200 }); }, 350); }
+      if (res.dayComplete) { setTimeout(() => { fireworks(); sfx.done(); buzz([30, 50, 30, 50, 120]); gauge.el.classList.add('complete'); toast('Journée terminée.', { icon: 'check', ms: 4200 }); }, 350); }
       p.newBadges.forEach((b, i) => setTimeout(() => celebrate({ title: b.name, text: b.desc, type: b.t, ic: b.icon }), 900 + i * 400));
-      if (p.levelAfter > p.levelBefore) setTimeout(() => celebrate({ title: `Niveau ${p.levelAfter}`, text: `Tu deviens ${levelTitle(p.levelAfter)}. Continue comme ça.`, type: 'morning', ic: 'star' }), 1100);
+      if (p.levelAfter > p.levelBefore) setTimeout(() => celebrate({ title: `Niveau ${p.levelAfter}`, text: `Tu deviens ${levelTitle(p.levelAfter)}.`, type: 'morning', ic: 'star' }), 1100);
     } else { gauge.el.classList.remove('complete'); }
     if (res.done && res.adapt) {
       const a = res.adapt;
@@ -112,7 +112,7 @@ export function renderToday(root, ctx) {
       }, 700);
     }
     lvlChip.lastChild.textContent = `Niv. ${levelOf(S().xp)}`; flameChip.lastChild.textContent = String(streakOverall());
-    flameChip.firstChild.style.color = streakOverall() ? 'var(--c-sport)' : 'var(--ink-3)';
+    flameChip.firstChild.style.color = streakOverall() ? 'var(--accent)' : 'var(--ink-3)';
     update(() => { }, { silent: true });
   }
 
@@ -142,14 +142,15 @@ export function ticket(t, date, { current = false, past = false, isNew = false, 
   const body = h('div', { class: 'body' }, h('div', { class: 'ttl' }, h('span', { class: 'ico' }, ic), h('span', { class: 't' }, t.title)), t.note ? h('div', { class: 'note' }, t.note) : null);
   if (t.subs) {
     const line = h('div', { class: 'chipline' });
-    t.subs.forEach((sb, i) => { const m = h('button', { class: 'mini' + (sb.done ? ' on' : ''), 'aria-pressed': String(sb.done), onclick: e => { e.stopPropagation(); const r = toggleSub(date, t.id, i); m.classList.toggle('on', getDay(date).tasks.find(x => x.id === t.id).subs[i].done); sfx.pop(); buzz(10); if (r) { tk.classList.toggle('done', r.done); tk.classList.add('pop', 'squish'); setTimeout(() => tk.classList.remove('pop', 'squish'), 700); onToggle && onToggle(r, tk, e); } else onToggle && onToggle({ done: false, t }, tk, null), 0; } }, h('span', { html: icon(sb.ic || 'insta') }), sb.label, sb.done ? h('span', { html: icon('check') }) : null); line.append(m); });
+    t.subs.forEach((sb, i) => { const m = h('button', { class: 'mini' + (sb.done ? ' on' : ''), 'aria-pressed': String(sb.done), onclick: e => { e.stopPropagation(); const r = toggleSub(date, t.id, i); m.classList.toggle('on', getDay(date).tasks.find(x => x.id === t.id).subs[i].done); sfx.pop(); buzz(10); if (r) { tk.classList.toggle('done', r.done); tk.classList.add('pop', 'squish'); setTimeout(() => tk.classList.remove('pop', 'squish'), 700); onToggle && onToggle(r, tk, e); } else onToggle && onToggle({ done: false, t }, tk, null), 0; } }, h('span', { html: icon('insta') }), sb.label, sb.done ? h('span', { html: icon('check') }) : null); line.append(m); });
     body.append(line);
   }
   if (current && !t.done) {
     const left = Math.max(0, Math.round(t.start + t.dur - nowMin()));
     live.append(h('span', { class: 'left' }, `Encore ${fmtDur(left)}`),
       h('button', { class: 'btn g', onclick: e => { e.stopPropagation(); openFocus({ mode: 'quick', task: t, date }); } }, 'Juste 2 min'),
-      ['edit', 'project'].includes(t.type) ? h('button', { class: 'btn', onclick: e => { e.stopPropagation(); openFocus({ mode: 'focus', task: t, date }); } }, '25 min focus') : null);
+      t.workout ? h('button', { class: 'btn', onclick: e => { e.stopPropagation(); openWorkout(t.workout, { date, taskId: t.id }); } }, 'Séance guidée')
+        : ['edit', 'project'].includes(t.type) ? h('button', { class: 'btn', onclick: e => { e.stopPropagation(); openFocus({ mode: 'focus', task: t, date }); } }, '25 min focus') : null);
     body.append(live);
   }
   const ticketEl = h('div', { class: 'ticket', role: 'button', tabindex: 0, 'aria-label': `${t.title}, ${fmt(t.start)}`, onclick: () => openTaskEditor(date, t.id), onkeydown: e => { if (e.key === 'Enter') openTaskEditor(date, t.id); } },
@@ -158,34 +159,32 @@ export function ticket(t, date, { current = false, past = false, isNew = false, 
   punchBtn.addEventListener('click', e => {
     e.stopPropagation(); const res = toggleTask(date, t.id); if (!res) return;
     tk.classList.toggle('done', res.done); punchBtn.setAttribute('aria-pressed', String(res.done));
-    if (res.done) { tk.classList.add('pop', 'squish'); setTimeout(() => tk.classList.remove('pop', 'squish'), 700); springAnim(punchBtn.querySelector('svg'), [{ transform: 'scale(.2) rotate(-50deg)', opacity: 0 }, { transform: 'scale(1) rotate(-6deg)', opacity: 1 }], { kind: 'bounce' }); }
+    if (res.done) { tk.classList.add('pop'); setTimeout(() => tk.classList.remove('pop'), 500); }
     if (t.subs) tk.querySelectorAll('.mini').forEach(m => { m.classList.toggle('on', res.done); });
     onToggle && onToggle({ ...res, t: res.t }, tk, e);
   });
   return tk;
 }
 
-// ---------- Jauge-voie ferrée ----------
+// ---------- Jauge du jour : une ligne qui se remplit ----------
 function buildGauge(d, st, date) {
   const pctNum = h('span', {}, '0'); const lbl = h('b', {}, `${st.done} sur ${st.total}`); const sub = h('span', {}, 'tâches validées');
   const stations = [[.25, 'Matin'], [.5, 'Midi'], [.75, 'Soir']].map(([p, l]) => h('div', { class: 'station', style: { left: `${p * 100}%` }, 'data-p': p }, h('span', {}, l), h('i')));
-  const train = h('div', { class: 'train', html: trainSVG() }); train.append(h('i', { class: 'smoke' }), h('i', { class: 'smoke' }));
+  const mark = h('div', { class: 'train' }, h('i'));
   const doneRail = h('div', { class: 'done-rail' });
-  const hills = h('svg', { class: 'hills', viewBox: '0 0 300 30', preserveAspectRatio: 'none', html: '<path d="M0 30V16C30 4 60 4 90 14S150 24 190 12 260 2 300 14V30z" fill="#BFEFC8"/><path d="M0 30V22C40 12 70 14 110 22S190 26 230 18 280 14 300 20V30z" fill="#9BE3A8"/>' });
-  const sun = h('svg', { class: 'sun', viewBox: '0 0 30 30', html: '<circle cx="15" cy="15" r="9" fill="#FFC21A"/>' });
-  const rails = h('div', { class: 'rails' }, h('div', { class: 'sky' }, sun, hills), h('div', { class: 'ground' }), h('div', { class: 'bed' }), h('div', { class: 'rail' }), doneRail, ...stations, h('div', { class: 'flag', html: flagSVG() }), train);
+  const rails = h('div', { class: 'rails', role: 'img', 'aria-label': 'Progression de la journée' }, h('div', { class: 'rail' }), doneRail, ...stations, h('div', { class: 'flag' }), mark);
   const el = h('section', { class: 'track-card', 'aria-label': 'Progression de la journée' }, h('div', { class: 'track-head' }, h('div', { class: 'big' }, pctNum, h('sup', {}, '%')), h('div', { class: 'lbl' }, lbl, sub)), rails);
   let lastX = 0, lastPct = 0;
   return {
     el, update(pct, animate) {
-      const W = rails.clientWidth || 300; const maxX = Math.max(0, W - 96 - 18); const x = pct * maxX;
-      if (animate && !reduced()) { train.classList.add('run'); const a = springAnim(train, [{ transform: `translateX(${lastX}px)` }, { transform: `translateX(${x}px)` }], { kind: 'soft', duration: 900 }); a && (a.onfinish = () => train.classList.remove('run')); }
-      train.style.transform = `translateX(${x}px)`; doneRail.style.transform = `scaleX(${pct})`; doneRail.style.transition = reduced() ? 'none' : 'transform .9s var(--spring-soft)';
+      const W = rails.clientWidth || 300; const x = pct * W - 7;
+      if (animate && !reduced()) springAnim(mark, [{ transform: `translateX(${lastX}px)` }, { transform: `translateX(${x}px)` }], { kind: 'soft', duration: 600 });
+      mark.style.transform = `translateX(${x}px)`; doneRail.style.transform = `scaleX(${pct})`; doneRail.style.transition = reduced() ? 'none' : 'transform .6s var(--ease-out)';
       stations.forEach(s => s.classList.toggle('on', pct + .001 >= +s.dataset.p));
-      const from = lastPct * 100, to = Math.round(pct * 100); const t0 = performance.now(); const dur = animate ? 700 : 500;
+      const from = lastPct * 100, to = Math.round(pct * 100); const t0 = performance.now(); const dur = animate ? 500 : 400;
       const tick = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); pctNum.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
       lastX = x; lastPct = pct; const s2 = dayStats(getDay(date, false) || d);
-      lbl.textContent = `${s2.done} sur ${s2.total}`; sub.textContent = pct >= 1 ? 'Le train est en gare !' : 'tâches validées';
+      lbl.textContent = `${s2.done} sur ${s2.total}`; sub.textContent = pct >= 1 ? 'journée complète' : 'tâches validées';
       el.classList.toggle('complete', pct >= 1 && s2.total > 0);
     },
   };
@@ -198,14 +197,14 @@ function buildAlerts(d, date, isToday) {
   const mkAlert = (key, ic, color, title, text, action) => out.push(h('div', { class: 'alert', style: { '--a': color } }, h('span', { class: 'ic', html: icon(ic) }), h('div', { class: 'grow' }, h('b', {}, title), h('span', {}, text), action ? h('div', { style: { marginTop: '8px' } }, action) : null), h('button', { class: 'x', 'aria-label': 'Masquer', onclick: e => { update(st => { st.dismissed[key + date] = 1; }, { silent: true }); e.currentTarget.closest('.alert').remove(); }, html: icon('x', 18) })));
   if (isToday) {
     const late = d.tasks.filter(t => t.net && !t.done && t.start + t.dur + 30 < n);
-    if (late.length && !dismissed('late')) mkAlert('late', 'bell', 'var(--c-social)', `${late.length > 1 ? late.length + ' publications en retard' : 'Publication en retard'}`, late.map(t => t.title).join(', ') + '. Poste maintenant, c\'est vite fait.');
+    if (late.length && !dismissed('late')) mkAlert('late', 'bell', 'var(--danger)', `${late.length > 1 ? late.length + ' publications en retard' : 'Publication en retard'}`, late.map(t => t.title).join(', ') + '. Poste maintenant, c\'est vite fait.');
     const mt = d.tasks.find(x => x.tag === 'montage' && !x.done);
-    if (dow(date) === 4 && n >= 20 * 60 + 30 && mt && !dismissed('thu')) mkAlert('thu', 'clapper', 'var(--c-edit)', 'Montage pas fini', 'La vidéo sort samedi. Termine l\'export ce soir ou demain matin.');
+    if (dow(date) === 4 && n >= 20 * 60 + 30 && mt && !dismissed('thu')) mkAlert('thu', 'clapper', 'var(--danger)', 'Montage pas fini', 'La vidéo sort samedi. Termine l\'export ce soir ou demain matin.');
     const lp = lastPublishedDays();
-    if ((lp == null || lp > 7) && !dismissed('pub')) mkAlert('pub', 'youtube', 'var(--c-sport)', lp == null ? 'Aucune vidéo enregistrée' : `Pas de vidéo depuis ${lp} jours`, 'Ta chaîne attend. Une vidéo par semaine, publiée le samedi.', h('button', { class: 'btn sm', onclick: () => navigate('videos') }, 'Voir mes vidéos'));
-    if (dow(date) === 0 && n >= 17 * 60 && !dismissed('bilan')) mkAlert('bilan', 'chart', 'var(--c-project)', 'Ton bilan de la semaine est prêt', 'Regarde ta semaine et choisis ton objectif pour la suivante.', h('button', { class: 'btn sm', onclick: () => openBilan() }, 'Ouvrir le bilan'));
+    if ((lp == null || lp > 7) && !dismissed('pub')) mkAlert('pub', 'youtube', 'var(--danger)', lp == null ? 'Aucune vidéo enregistrée' : `Pas de vidéo depuis ${lp} jours`, 'Ta chaîne attend. Une vidéo par semaine, publiée le samedi.', h('button', { class: 'btn sm', onclick: () => navigate('videos') }, 'Voir mes vidéos'));
+    if (dow(date) === 0 && n >= 17 * 60 && !dismissed('bilan')) mkAlert('bilan', 'chart', 'var(--accent)', 'Ton bilan de la semaine est prêt', 'Regarde ta semaine et choisis ton objectif pour la suivante.', h('button', { class: 'btn sm', onclick: () => openBilan() }, 'Ouvrir le bilan'));
     const late3 = Object.entries(s.sleep).sort().slice(-3).filter(([, v]) => v.bed != null && v.bed > 30 && v.bed < 300);
-    if (late3.length >= 3 && !dismissed('sleep')) mkAlert('sleep', 'moon', 'var(--c-chill)', 'Tu te couches tard', 'Trois nuits de suite après 00h30. Ce soir, téléphone posé à 23h.');
+    if (late3.length >= 3 && !dismissed('sleep')) mkAlert('sleep', 'moon', 'var(--ink-2)', 'Tu te couches tard', 'Trois nuits de suite après 00h30. Ce soir, téléphone posé à 23h.');
   }
   return out.length ? h('div', { class: 'alerts' }, ...out) : null;
 }
@@ -228,9 +227,9 @@ function buildChallenge() {
 // ---------- Colonne latérale : sport, sommeil, séries ----------
 function buildSide(d, date, isToday) {
   const out = [];
-  const wat = ((S().body || {}).water || {})[today()] || 0;
-  out.push(h('section', { class: 'card sidecard', 'data-t': 'meal' }, h('div', { class: 'row' }, h('span', { class: 'bub', html: icon('sparkle') }), h('div', { class: 'grow' }, h('h3', {}, 'Corps et soins'), h('p', { class: 'muted', style: { fontSize: '13.5px', fontWeight: 600 } }, `Eau : ${wat}/8 verres · peau, cheveux, alimentation`))),
-    h('div', { class: 'row', style: { marginTop: '12px' } }, h('button', { class: 'btn soft sm grow', onclick: () => { addWater(1); sfx.pop(); buzz(10); changed(); }, html: `${icon('plus')} Un verre d'eau` }), h('button', { class: 'btn soft sm grow', onclick: () => openSoins(), html: `${icon('bulb')} Mes fiches` }))));
+  const sp = d.tasks.find(t => t.workout && !t.done) || d.tasks.find(t => t.tag === 'sport' && !t.done);
+  out.push(h('section', { class: 'card sidecard', 'data-t': 'sport' }, h('div', { class: 'row' }, h('span', { class: 'bub', html: icon('dumbbell') }), h('div', { class: 'grow' }, h('h3', {}, sp ? sp.title.replace('Séance : ', '') : 'Séance libre'), h('p', { class: 'muted', style: { fontSize: '13.5px', fontWeight: 600 } }, sp ? `${fmt(sp.start)} · 30 min · poids du corps` : '30 minutes dans ta chambre, sans matériel'))),
+    h('button', { class: 'btn soft block', style: { marginTop: '12px' }, onclick: () => sp && sp.workout ? openWorkout(sp.workout, { date, taskId: sp.id }) : openWorkoutPicker(date, sp?.id), html: `${icon('play')} Lancer une séance` })));
   if (isToday) {
     const sl = S().sleep[today()] || {}; const n = nowMin();
     out.push(h('section', { class: 'card sidecard', 'data-t': 'night' }, h('div', { class: 'row' }, h('span', { class: 'bub', html: icon('bed') }), h('div', { class: 'grow' }, h('h3', {}, 'Sommeil'), h('p', { class: 'muted', style: { fontSize: '13.5px', fontWeight: 600 } }, sl.bed != null ? `Couché à ${fmt(((sl.bed % 1440) + 1440) % 1440)}` : 'Note tes heures réelles en un tap')),),

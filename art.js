@@ -7,7 +7,8 @@ const P = {
   heart: '<path d="M12 20.5s-8-4.7-8-10.6A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 8 2.3c0 5.9-8 10.6-8 10.6z"/>',
   code: '<path d="m8 7.5-4.5 4.5L8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.6 5.5l-3.2 13"/>',
   tree: '<path d="M12 21v-6.5"/><path d="M12 14.5c-4.2 0-6.5-2.8-6.5-6.2a6.5 6.5 0 0 1 13 0c0 3.4-2.3 6.2-6.5 6.2z"/><path d="M12 17.5l2.5-2"/>',
-  sparkle: '<path d="m11 3 1.9 5.4L18.3 10l-5.4 1.9L11 17.3 9.1 11.9 3.7 10l5.4-1.6z"/><path d="m18.5 15.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  box: '<rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   play: '<circle cx="12" cy="12" r="9"/><path d="m10.2 8.4 5.4 3.6-5.4 3.6z" fill="currentColor"/>',
   moon: '<path d="M20 14.3A8.6 8.6 0 0 1 9.7 4a8.6 8.6 0 1 0 10.3 10.3z"/><path d="M16 4.2v2.4M14.8 5.4h2.4"/>',
   train: '<rect x="4.5" y="3.5" width="15" height="14" rx="4"/><path d="M4.5 11h15M8.5 17.5l-2 3M15.5 17.5l2 3"/><circle cx="8.5" cy="14.2" r=".9" fill="currentColor"/><circle cx="15.5" cy="14.2" r=".9" fill="currentColor"/><path d="M9.5 6.7h5"/>',
@@ -55,63 +56,47 @@ const P = {
   youtube: '<rect x="2.8" y="5.5" width="18.4" height="13" rx="4"/><path d="m10.2 9.2 4.6 2.8-4.6 2.8z" fill="currentColor"/>',
 };
 // types de tâche -> icône
-export const TYPE_ICON = { morning: 'sun', meal: 'bowl', sport: 'dumbbell', edit: 'clapper', social: 'heart', project: 'code', walk: 'tree', tidy: 'sparkle', chill: 'play', night: 'moon', travel: 'train', work: 'briefcase', busy: 'calendar' };
+export const TYPE_ICON = { morning: 'sun', meal: 'bowl', sport: 'dumbbell', edit: 'clapper', social: 'heart', project: 'code', walk: 'tree', tidy: 'box', chill: 'play', night: 'moon', travel: 'train', work: 'briefcase', busy: 'calendar' };
 
 export function icon(name, size) {
   const s = size ? ` width="${size}" height="${size}"` : '';
-  return `<svg viewBox="0 0 24 24"${s} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+  return `<svg viewBox="0 0 24 24"${s} fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 }
 
-// Petit train animé (locomotive + 2 voitures). color = couleur de la locomotive
-export function trainSVG(color = '#FF6B5B', car = '#8B5CF6', car2 = '#2F7BFF') {
-  return `<svg viewBox="0 0 150 52" fill="none" aria-hidden="true">
-  <path d="M42 34h8M88 34h8" stroke="#6E5A86" stroke-width="3" stroke-linecap="round"/>
-  <rect x="2" y="12" width="40" height="26" rx="8" fill="${car2}"/><rect x="8" y="17" width="9" height="9" rx="3" fill="#fff" opacity=".9"/><rect x="21" y="17" width="9" height="9" rx="3" fill="#fff" opacity=".9"/><rect x="2" y="30" width="40" height="3.5" fill="#000" opacity=".12"/>
-  <rect x="50" y="12" width="40" height="26" rx="8" fill="${car}"/><rect x="56" y="17" width="9" height="9" rx="3" fill="#fff" opacity=".9"/><rect x="69" y="17" width="9" height="9" rx="3" fill="#fff" opacity=".9"/><rect x="50" y="30" width="40" height="3.5" fill="#000" opacity=".12"/>
-  <path d="M98 38V19a8 8 0 0 1 8-8h18l12 11.5V38a3 3 0 0 1-3 3H101a3 3 0 0 1-3-3z" fill="${color}"/>
-  <rect x="104" y="3" width="9" height="11" rx="2.5" fill="#3B2A52"/><rect x="101" y="1.5" width="15" height="4" rx="2" fill="#3B2A52"/>
-  <rect x="106" y="16" width="14" height="11" rx="3.5" fill="#fff" opacity=".92"/><path d="M124 17.5l8 7.5v2h-8z" fill="#fff" opacity=".7"/>
-  <circle cx="141" cy="31" r="3" fill="#FFE27A"/><rect x="98" y="34" width="48" height="4" fill="#000" opacity=".14"/>
-  <g class="wheels"><circle class="wheel" cx="14" cy="42" r="5.5" fill="#3B2A52"/><circle cx="14" cy="42" r="1.8" fill="#fff"/>
-  <circle class="wheel" cx="32" cy="42" r="5.5" fill="#3B2A52"/><circle cx="32" cy="42" r="1.8" fill="#fff"/>
-  <circle class="wheel" cx="62" cy="42" r="5.5" fill="#3B2A52"/><circle cx="62" cy="42" r="1.8" fill="#fff"/>
-  <circle class="wheel" cx="80" cy="42" r="5.5" fill="#3B2A52"/><circle cx="80" cy="42" r="1.8" fill="#fff"/>
-  <circle class="wheel" cx="110" cy="42" r="6.5" fill="#3B2A52"/><circle cx="110" cy="42" r="2.2" fill="#fff"/>
-  <circle class="wheel" cx="132" cy="42" r="6.5" fill="#3B2A52"/><circle cx="132" cy="42" r="2.2" fill="#fff"/></g></svg>`;
+// Illustrations : trait fin, une seule épaisseur, ink + un point d'accent.
+// Elles reprennent le motif de l'appli : la ligne verticale et ses stations.
+const ST = 'style="stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none"';
+const LN = 'style="stroke:var(--line-2);stroke-width:1.75;stroke-linecap:round;fill:none"';
+const AC = 'style="fill:var(--accent)"';
+const RG = 'style="fill:var(--bg);stroke:var(--ink);stroke-width:1.75"';
+const TX = 'style="font:400 11px var(--f-mono);fill:var(--ink-3)"';
+
+// Accueil : une journée vue comme un indicateur, trois stations passées, une en cours
+export function hero() {
+  const rows = [[22, '07:30', 70, 1], [52, '09:00', 92, 1], [82, '10:30', 58, 1], [112, '12:00', 84, 0], [142, '14:00', 66, 0]];
+  const dots = rows.map(([y, t, w, d]) => `<text x="38" y="${y + 4}" text-anchor="end" ${TX}>${t}</text>` + (d ? `<circle cx="58" cy="${y}" r="5.5" ${AC}/>` : `<circle cx="58" cy="${y}" r="5" ${RG}/>`) + `<path d="M74 ${y}h${w}" ${d ? ST : LN}/>`).join('');
+  return `<svg viewBox="0 0 200 164" role="img" aria-label="Une journée en cinq étapes, trois déjà faites"><path d="M58 22v90" style="stroke:var(--accent);stroke-width:2;stroke-linecap:round"/><path d="M58 112v30" ${LN}/>${dots}</svg>`;
 }
 
-export function flagSVG() {
-  return `<svg viewBox="0 0 26 40" fill="none"><path d="M4 38V3" stroke="#6E5A86" stroke-width="3" stroke-linecap="round"/><path d="M5 4h19l-5 6 5 6H5z" fill="#FF6B5B"/></svg>`;
-}
-
-// Scène d'accueil / états vides
-export function hero(kind = 'home') {
-  const hills = `<path d="M0 110c30-34 62-34 96-6 34-26 70-30 104 0 20-14 40-16 60-8v34H0z" fill="#9BE3A8"/><path d="M0 124c40-22 80-20 120 0 40-18 100-18 140 0v20H0z" fill="#6FD28B"/>`;
-  const sun = `<circle cx="214" cy="40" r="22" fill="#FFC21A"/><g stroke="#FFC21A" stroke-width="4" stroke-linecap="round"><path d="M214 6v8M214 66v8M180 40h8M240 40h8M190 16l6 6M232 58l6 6M238 16l-6 6M196 58l-6 6"/></g>`;
-  const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff"><circle cx="14" cy="14" r="12"/><circle cx="30" cy="10" r="14"/><circle cx="46" cy="16" r="11"/><rect x="2" y="14" width="54" height="12" rx="6"/></g>`;
-  const rails = `<rect x="0" y="134" width="260" height="5" rx="2.5" fill="#6E5A86"/><path d="M0 142h260" stroke="#B98A5E" stroke-width="5" stroke-dasharray="6 7"/>`;
-  const train = `<g transform="translate(70 100) scale(.78)">${trainSVG().replace(/<\/?svg[^>]*>/g, '')}</g>`;
-  const clouds = cloud(20, 24, .8) + cloud(120, 52, .6);
-  const bg = kind === 'night' ? '#2B1B3F' : '#FFF1D6';
-  return `<svg viewBox="0 0 260 160" fill="none" aria-hidden="true"><rect width="260" height="160" rx="30" fill="${bg}"/>${kind === 'night' ? '' : sun}${clouds}${hills}${rails}${train}</svg>`;
-}
-
+// États vides : même langage, un motif par liste
 export function emptyArt(kind) {
-  const c = { video: '#8B5CF6', idea: '#FFC21A', day: '#2F7BFF' }[kind] || '#FF6B5B';
-  const glyph = { video: P.clapper, idea: P.bulb, day: P.calendar }[kind] || P.sparkle;
-  return `<svg viewBox="0 0 160 120" fill="none" aria-hidden="true"><ellipse cx="80" cy="104" rx="52" ry="8" fill="#000" opacity=".06"/><rect x="38" y="16" width="84" height="82" rx="26" fill="${c}" opacity=".18" transform="rotate(-8 80 57)"/><rect x="38" y="16" width="84" height="82" rx="26" fill="${c}" transform="rotate(5 80 57)"/><g transform="translate(52 28) scale(2.3)" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" color="#fff">${glyph}</g><circle cx="132" cy="24" r="5" fill="${c}" opacity=".5"/><circle cx="22" cy="86" r="4" fill="${c}" opacity=".4"/></svg>`;
+  const k = {
+    day: `<path d="M50 20v80" ${LN} stroke-dasharray="1 7"/><circle cx="50" cy="26" r="5" ${RG}/><circle cx="50" cy="60" r="5" ${RG}/><circle cx="50" cy="94" r="5" ${RG}/><path d="M68 26h46M68 60h30M68 94h40" ${LN}/>`,
+    video: `<rect x="30" y="24" width="100" height="58" rx="6" ${ST}/><path d="m72 41 20 12-20 12z" ${ST}/><path d="M30 98h100" ${LN}/><circle cx="62" cy="98" r="5" ${AC}/>`,
+    idea: `<circle cx="42" cy="32" r="5" ${AC}/><circle cx="42" cy="62" r="5" ${RG}/><circle cx="42" cy="92" r="5" ${RG}/><path d="M60 32h58M60 62h44M60 92h52" ${ST}/>`,
+  }[kind] || '';
+  return `<svg viewBox="0 0 160 120" aria-hidden="true">${k}</svg>`;
 }
 
-// Pictogrammes animés pour les exercices (mascotte arrondie)
+// Silhouettes de séance : une ligne, pas de mascotte
 export function buddy(kind = 'push') {
-  const skin = '#FFD9B8', top = '#FF6B5B', pants = '#2B1B3F';
-  const face = (x, y) => `<circle cx="${x}" cy="${y}" r="11" fill="${skin}"/><circle cx="${x - 3.5}" cy="${y - 1}" r="1.5" fill="#2B1B3F"/><circle cx="${x + 3.5}" cy="${y - 1}" r="1.5" fill="#2B1B3F"/><path d="M${x - 3} ${y + 4}q3 3 6 0" stroke="#2B1B3F" stroke-width="1.6" stroke-linecap="round" fill="none"/>`;
-  const floor = '<rect x="10" y="104" width="140" height="6" rx="3" fill="#000" opacity=".1"/>';
+  const floor = `<path d="M10 106h140" ${LN}/>`;
+  const head = (x, y) => `<circle cx="${x}" cy="${y}" r="8" ${ST}/>`;
   const k = {
-    push: `<g class="bd-push">${face(36, 64)}<rect x="44" y="60" width="62" height="14" rx="7" fill="${top}"/><rect x="100" y="60" width="38" height="12" rx="6" fill="${pants}"/><rect x="38" y="72" width="9" height="30" rx="4.5" fill="${skin}" class="bd-arm"/></g>${floor}`,
-    plank: `<g class="bd-plank">${face(34, 68)}<rect x="42" y="66" width="62" height="14" rx="7" fill="${top}"/><rect x="98" y="66" width="40" height="12" rx="6" fill="${pants}"/><rect x="38" y="78" width="9" height="24" rx="4.5" fill="${skin}"/><rect x="132" y="76" width="8" height="26" rx="4" fill="${pants}"/></g>${floor}`,
-    jump: `<g class="bd-jump">${face(80, 26)}<rect x="68" y="38" width="24" height="30" rx="10" fill="${top}"/><rect x="56" y="40" width="9" height="26" rx="4.5" fill="${skin}" transform="rotate(25 60 42)"/><rect x="95" y="40" width="9" height="26" rx="4.5" fill="${skin}" transform="rotate(-25 100 42)"/><rect x="69" y="66" width="10" height="30" rx="5" fill="${pants}"/><rect x="81" y="66" width="10" height="30" rx="5" fill="${pants}"/></g><ellipse class="bd-shadow" cx="80" cy="106" rx="22" ry="4" fill="#000" opacity=".12"/>`,
-    core: `<g class="bd-core">${face(56, 54)}<rect x="52" y="64" width="22" height="34" rx="10" fill="${top}"/><rect x="62" y="92" width="50" height="11" rx="5.5" fill="${pants}"/><rect x="104" y="72" width="10" height="30" rx="5" fill="${pants}" transform="rotate(-50 109 100)"/></g>${floor}`,
+    push: `<g class="bd-push">${head(36, 66)}<path d="M45 72 128 88M46 73v31M128 88l6 16" ${ST}/></g>${floor}`,
+    plank: `<g class="bd-plank">${head(34, 72)}<path d="M43 78 128 86M44 79v25M30 104h22M128 86l8 18" ${ST}/></g>${floor}`,
+    jump: `<g class="bd-jump">${head(80, 22)}<path d="M80 31v38M80 40 58 22M80 40l22-18M80 69 66 98M80 69l14 29" ${ST}/></g><ellipse class="bd-shadow" cx="80" cy="106" rx="20" ry="3" style="fill:var(--ink)"/>`,
+    core: `<g class="bd-core">${head(60, 62)}<path d="M67 68 104 98M104 98l22-24M126 74l14 24M68 70l-8 6" ${ST}/></g>${floor}`,
   }[kind] || '';
-  return `<svg viewBox="0 0 160 120" fill="none" aria-hidden="true">${k}</svg>`;
+  return `<svg viewBox="0 0 160 120" aria-hidden="true">${k}</svg>`;
 }

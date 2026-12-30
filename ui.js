@@ -95,7 +95,7 @@ export function confirmBox({ title, text, ok = 'Confirmer', danger = false }) {
 // ---------- Célébration (niveau, badge) ----------
 export function celebrate({ title, text, type = 'morning', ic = 'trophy', big = true }) {
   const ov = h('div', { class: 'celebrate', 'data-t': type, role: 'alertdialog' },
-    h('div', { class: 'box' }, h('div', { class: 'medal', html: icon(ic) }), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn', onclick: () => ov.remove() }, 'Super !')));
+    h('div', { class: 'box' }, h('div', { class: 'medal', html: icon(ic) }), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn', onclick: () => ov.remove() }, 'Fermer')));
   document.body.append(ov);
   buzz([20, 40, 20, 40, 60]); sfx.level();
   const r = ov.querySelector('.medal').getBoundingClientRect();

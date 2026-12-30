@@ -72,7 +72,7 @@ export function openFocus({ task, date, mode = 'focus', onDone } = {}) {
   };
   const workDone = () => {
     sfx.end(); buzz([30, 60, 30]);
-    if (document.hidden) notifyNow('Minuteur terminé', mode === 'focus' ? 'Cycle terminé : prends ta pause récompense.' : 'Temps écoulé !');
+    if (document.hidden) notifyNow('Minuteur terminé', mode === 'focus' ? 'Cycle terminé : prends ta pause récompense.' : 'Temps écoulé.');
     if (mode === 'quick') {
       update(st => { st.counters.twoMin++; });
       ui.stage.innerHTML = ''; ui.ctrl.innerHTML = ''; ui.label.textContent = 'Bien joué';
@@ -125,7 +125,7 @@ export function openWorkout(id, { date = today(), taskId } = {}) {
     if (t && !t.done) toggleTask(date, t.id, true);
     const p = checkProgress();
     ui.stage.innerHTML = ''; ui.ctrl.innerHTML = ''; ui.label.textContent = 'Séance terminée';
-    ui.stage.append(h('div', { class: 'bud bud-jump', html: buddy('jump') }), h('h2', { class: 'wk-name' }, 'Bravo, c\'est fait'), h('p', { class: 'wk-tip' }, `${w.name} : ${fmtDur(Math.round(total / 60))} d'effort. Bois de l'eau et étire-toi.`));
+    ui.stage.append(h('div', { class: 'bud bud-jump', html: buddy('jump') }), h('h2', { class: 'wk-name' }, 'Séance terminée'), h('p', { class: 'wk-tip' }, `${w.name} : ${fmtDur(Math.round(total / 60))} d'effort. Bois de l'eau et étire-toi.`));
     ui.digits.set('00:00'); ui.arc.style.strokeDashoffset = 0; ui.sub.textContent = '';
     confetti({ count: 100, power: 14, colors: typeColors('sport') }); bi.style.transform = 'scaleX(1)';
     ui.ctrl.append(ctrlBtn('check', 'Terminer', () => { done(); p.newBadges.forEach(b => setTimeout(() => celebrate({ title: b.name, text: b.desc, type: b.t, ic: b.icon }), 200)); document.dispatchEvent(new CustomEvent('data-changed')); }, 'main'));
