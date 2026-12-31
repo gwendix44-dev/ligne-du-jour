@@ -1,4 +1,4 @@
-const V = 'ldj-v19';
+const V = 'ldj-v20';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'base.css', 'components.css', 'screens.css', 'instrument-sans.woff2', 'instrument-serif.woff2', 'plex-mono-400.woff2', 'plex-mono-500.woff2', 'icon.svg', 'icon-192.png',
   'main.js', 'util.js', 'art.js', 'data.js', 'store.js', 'engine.js', 'fx.js', 'ui.js', 'timer.js', 'notify.js', 'voice.js', 'sheets.js', 'work.js',
   'today.js', 'planning.js', 'videos.js', 'stats.js', 'settings.js', 'onboarding.js'];

@@ -197,20 +197,33 @@ function addFromText(text) {
 
 // ---------- Gemini ----------
 let history = [];
+let modelsCache = null;
+async function pickModels(key, pref) {
+  if (!modelsCache) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+      if (r.ok) { const d = await r.json(); modelsCache = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')).filter(n => /flash/.test(n) && !/lite|image|tts|live|audio|thinking|exp|robotics|computer|gemma/.test(n)).sort().reverse().slice(0, 4); }
+    } catch (e) { /* shortcut: liste indisponible, on retombe sur les noms fixes */ }
+  }
+  return [...new Set([pref, ...(modelsCache || []), 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean))];
+}
 async function gemini(userText) {
   const st = S().settings; const key = st.geminiKey; if (!key) throw { code: 'nokey' };
   history.push({ role: 'user', parts: [{ text: userText }] }); history = history.slice(-14);
   const contents = [...history];
-  const models = [st.model || 'gemini-flash-latest', 'gemini-2.5-flash'];
+  const models = await pickModels(key, st.model);
   for (let loop = 0; loop < 4; loop++) {
     let data, lastErr;
     for (const m of models) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt() }] }, contents, tools: TOOLS, generationConfig: { temperature: .8, maxOutputTokens: 400 } }),
-      });
+      let res;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt() }] }, contents, tools: TOOLS, generationConfig: { temperature: .8, maxOutputTokens: 1024 } }),
+        });
+      } catch (e) { lastErr = 'réseau'; break; }
       if (res.ok) { data = await res.json(); break; }
-      lastErr = res.status; if (res.status === 404) continue; break;
+      lastErr = res.status; if (res.status === 404 || res.status >= 500) continue; break;
     }
     if (!data) throw { code: lastErr === 429 ? 'limit' : lastErr === 400 || lastErr === 403 ? 'badkey' : 'net', status: lastErr };
     const parts = data.candidates?.[0]?.content?.parts || [];
@@ -273,7 +286,7 @@ export async function respond(text) {
   try { return { text: await gemini(text), via: 'ai' }; }
   catch (e) {
     const l = local(text); const code = e.code || 'net';
-    const why = { nokey: 'Pour discuter librement, colle ta clé Gemini gratuite dans les réglages.', limit: 'La limite gratuite du jour est atteinte, je passe en mode commandes simples.', badkey: 'Ta clé Gemini semble invalide. Vérifie-la dans les réglages.', net: 'Je n\'arrive pas à joindre le service. Je passe en commandes simples.' }[code];
+    const why = { nokey: 'Pour discuter librement, colle ta clé Gemini gratuite dans les réglages.', limit: 'La limite gratuite du jour est atteinte, je passe en mode commandes simples.', badkey: 'Ta clé Gemini semble invalide. Vérifie-la dans les réglages.', net: `Je n'arrive pas à joindre Gemini (code ${e.status || 'inconnu'}). Je passe en commandes simples.` }[code];
     return { text: l ? l : `${why} Tu peux dire par exemple : « que faire maintenant », « coche le sport » ou « j'ai envie de ranger ».`, via: 'local', error: code, note: l ? why : null };
   }
 }
