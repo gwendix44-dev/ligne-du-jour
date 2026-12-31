@@ -219,7 +219,7 @@ async function gemini(userText) {
       try {
         res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt() }] }, contents, tools: TOOLS, generationConfig: { temperature: .8, maxOutputTokens: 1024 } }),
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt() }] }, contents, tools: TOOLS, generationConfig: { temperature: .8, maxOutputTokens: 4096 } }),
         });
       } catch (e) { lastErr = 'réseau'; break; }
       if (res.ok) { data = await res.json(); break; }
