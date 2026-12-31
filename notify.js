@@ -33,7 +33,6 @@ function fire(task, when, tag, speakNow) {
   timers.push(setTimeout(async () => {
     const t = task; // l'état peut avoir changé : on relit
     notifyNow(title, body, { tag });
-    if (S().settings.spoken && document.visibilityState === 'visible') { const v = await import('./voice.js'); v.speakTask(t); }
   }, delay));
 }
 

@@ -242,7 +242,7 @@ export async function surpriseIdeas(len) {
 function local(text) {
   const t = norm(text);
   const c = currentTask();
-  if (/(que|quoi).*(faire|fais)|maintenant|prochaine tache|apres/.test(t)) {
+  if (/\b(que|quoi)\b.*\b(faire|fais)\b|\bmaintenant\b|prochaine tache/.test(t)) {
     if (c.cur) return `En ce moment : ${c.cur.title}, jusqu'à ${fmt(c.cur.start + c.cur.dur)}.`;
     if (c.next) return `Ensuite : ${c.next.title} à ${fmt(c.next.start)}.`;
     return 'Plus rien au programme. Tu peux dire « j\'ai envie de » suivi d\'une tâche.';
@@ -255,15 +255,15 @@ function local(text) {
   if ((m = t.match(/^(?:supprime|enleve|retire|annule)\s+(.+)/))) { const r = runTool('supprimer_tache', { titre: m[1] }); return r.error ? (r.options ? `Laquelle ? ${r.options.join(', ')}.` : 'Je ne trouve pas cette tâche.') : `Supprimé : ${r.supprimee}.`; }
   if ((m = t.match(/^(?:coche|valide|c est fait|j ai fini|j ai fait|termine)\s+(.+)/))) { const r = findTask(m[1]); if (r.error) return r.options ? `Laquelle ? ${r.options.join(', ')}.` : 'Je ne trouve pas cette tâche.'; toggleTask(r.date, r.task.id, true); checkProgress(); refresh(); return `Validé : ${r.task.title}. Bravo.`; }
   if (/journee (libre|occupee|voyage)/.test(t)) { const k = t.match(/journee (libre|occupee|voyage)/)[1]; if (k === 'voyage') return 'Pour un voyage, donne-moi l\'heure de départ et d\'arrivée du train dans l\'écran « type de journée ».'; setDayType(today(), k === 'libre' ? 'free' : 'busy', null); refresh(); return `C'est noté : journée ${k}.`; }
-  if (/minuteur|concentration|focus/.test(t)) { hooks.close(); setTimeout(() => hooks.openTimer('focus'), 350); return 'Je lance 25 minutes de concentration.'; }
+  if (/\b(minuteur|concentration|focus)\b/.test(t)) { hooks.close(); setTimeout(() => hooks.openTimer('focus'), 350); return 'Je lance 25 minutes de concentration.'; }
   if (/2 minutes|deux minutes/.test(t)) { hooks.close(); setTimeout(() => hooks.openTimer('quick'), 350); return 'Juste deux minutes. C\'est parti.'; }
-  if (/seance|sport|musculation/.test(t) && /lance|demarre|commence/.test(t)) { hooks.close(); setTimeout(() => hooks.openWorkout(), 350); return 'On lance la séance. Respire, on y va.'; }
-  if (/tente|tentation|tiktok|insta|scroll/.test(t)) { update(st => { st.counters.resisted++; }); return c.next || c.cur ? `Pose le téléphone. Ta prochaine étape : ${(c.cur || c.next).title}. Fais juste deux minutes.` : 'Pose le téléphone et va marcher dix minutes. Tu n\'as rien à prouver au fil d\'actualité.'; }
+  if (/\b(seance|sport|musculation)\b/.test(t) && /\b(lance|demarre|commence)\b/.test(t)) { hooks.close(); setTimeout(() => hooks.openWorkout(), 350); return 'On lance la séance. Respire, on y va.'; }
+  if (/\b(tente|tentee|tentation|tiktok|instagram|insta|scroll|scrolle)\b/.test(t)) { update(st => { st.counters.resisted++; }); return c.next || c.cur ? `Pose le téléphone. Ta prochaine étape : ${(c.cur || c.next).title}. Fais juste deux minutes.` : 'Pose le téléphone et va marcher dix minutes. Tu n\'as rien à prouver au fil d\'actualité.'; }
   if (/^(?:j ai envie de|ajoute|rajoute|mets|planifie)\s+(.+)/.test(t)) { const r = addFromText(text); return r.error ? `Je n'ai pas trouvé de créneau : ${r.error}.` : `Ajouté : ${r.tache}, ${r.jour} à ${r.heure}.`; }
   if ((m = t.match(/idee\s+(.+)/))) { runTool('noter_idee', { texte: cap(m[1]) }); return 'Idée notée dans ta banque.'; }
-  if (/serie|bilan|stat/.test(t)) return `Tu es à ${streakOverall()} jours de suite. TikTok : ${streakNet('tiktok')}, Instagram : ${streakNet('insta')}, YouTube : ${streakYoutube()} semaines.`;
-  if (/merci/.test(t)) return 'Avec plaisir. On continue.';
-  if (/salut|bonjour|coucou|hello/.test(t)) return `Salut ${S().name}. Que veux-tu faire ?`;
+  if (/\b(serie|series|bilan|stats|statistiques)\b/.test(t)) return `Tu es à ${streakOverall()} jours de suite. TikTok : ${streakNet('tiktok')}, Instagram : ${streakNet('insta')}, YouTube : ${streakYoutube()} semaines.`;
+  if (/\bmerci\b/.test(t)) return 'Avec plaisir. On continue.';
+  if (/\b(salut|bonjour|coucou|hello)\b/.test(t)) return `Salut ${S().name}. Que veux-tu faire ?`;
   return null;
 }
 
@@ -280,37 +280,31 @@ export async function respond(text) {
 
 // ---------- Interface ----------
 export const resetChat = () => { history = []; };
-export function openAssistant({ autoListen = true, mode } = {}) {
-  mode = mode || S().settings.assistMode || 'voice';
-  const voiceMode = mode === 'voice';
+export function openAssistant() {
+  const voiceMode = false;
   if (voiceMode) resetChat();
   const name = S().settings.assistantName || 'Lia';
   let recog = null, state = 'idle', raf = 0, running = true, hands = voiceMode, quiet = 0, chatVoice = false;
   const layers = [0, 1, 2].map(i => h('i', { class: 'blob b' + i }));
   const orb = h('div', { class: 'ass-orb', 'data-state': 'idle', role: voiceMode ? 'button' : null, tabindex: voiceMode ? '0' : null, 'aria-label': voiceMode ? 'Parler ou mettre en pause' : null }, ...layers, h('span', { class: 'core', html: icon('mic') }));
-  const status = h('div', { class: 'ass-status' }, voiceMode ? 'Touche l\'orbe' : 'Appuie sur le micro');
+  const status = h('div', { class: 'ass-status' });
   const live = h('div', { class: 'ass-live' });
   const log = h('div', { class: 'ass-log', 'aria-live': 'polite' });
-  const input = h('input', { class: 'input', placeholder: 'Écris ou dicte ta demande…', 'aria-label': 'Message', enterkeyhint: 'send' });
+  const input = h('input', { class: 'input', placeholder: 'Écris ta demande…', 'aria-label': 'Message', enterkeyhint: 'send' });
   const micBtn = h('button', { class: 'ass-mic', 'aria-label': 'Parler', html: icon('mic') });
   const sendBtn = h('button', { class: 'iconbtn', 'aria-label': 'Envoyer', html: icon('send') });
-  const mute = h('button', { class: 'iconbtn', 'aria-label': 'Activer la voix', html: icon('speaker'), 'aria-pressed': 'false' });
-  const sw = h('div', { class: 'ass-switch' },
-    h('button', { class: 'chip' + (voiceMode ? ' on' : ''), 'aria-pressed': String(voiceMode), onclick: () => switchTo('voice') }, 'Voix'),
-    h('button', { class: 'chip' + (!voiceMode ? ' on' : ''), 'aria-pressed': String(!voiceMode), onclick: () => switchTo('chat') }, 'Chat'));
-  function switchTo(m) { if (m === mode) return; update(st => { st.settings.assistMode = m; }, { silent: true }); sheet.close(); setTimeout(() => openAssistant({ mode: m, autoListen: true }), 320); }
 
   const sheet = openSheet({
-    title: name, cls: voiceMode ? 'ass-sheet ass-voice' : 'full ass-sheet', onClose: () => { running = false; cancelAnimationFrame(raf); stopSpeaking(); recog && recog.abort && recog.abort(); },
+    title: name, cls: 'full ass-sheet', onClose: () => { running = false; cancelAnimationFrame(raf); stopSpeaking(); recog && recog.abort && recog.abort(); },
     build: (inner, api) => {
       inner.classList.add('ass-inner');
-      const hd = api.el.querySelector('.head'); hd.insertBefore(sw, hd.lastChild); if (!voiceMode) hd.insertBefore(mute, hd.lastChild);
+      const hd = api.el.querySelector('.head'); 
       if (voiceMode) { inner.append(orb, status); return; }
       const chips = h('div', { class: 'ass-chips' }, ...['Que faire maintenant ?', 'Je suis tenté', 'Coche le petit-déj', 'J\'ai envie de gainage ce soir', 'Lance 25 minutes'].map(q => h('button', { class: 'chip', onclick: () => ask(q) }, q)));
-      inner.append(orb, status, live, log, chips, h('div', { class: 'ass-bar' }, input, sendBtn, micBtn));
+      inner.append(status, live, log, chips, h('div', { class: 'ass-bar' }, input, sendBtn));
     },
   });
-  const setState = s => { state = s; orb.dataset.state = s; status.textContent = { idle: voiceMode ? (hands ? 'Je t\'écoute dans un instant…' : 'Touche l\'orbe') : 'Appuie sur le micro', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[s]; micBtn.classList.toggle('on', s === 'listening'); };
+  const setState = s => { state = s; orb.dataset.state = s; status.textContent = { idle: '', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[s]; micBtn.classList.toggle('on', s === 'listening'); };
   onSpeakState = sp => { if (!running) return; if (sp) setState('speaking'); else if (state === 'speaking') setState('idle'); };
   const add = (role, text, note) => { const b = h('div', { class: 'msg ' + role }, text, note ? h('small', {}, note) : null); log.append(b); springAnim(b, [{ opacity: 0, transform: 'translateY(14px) scale(.96)' }, { opacity: 1, transform: 'none' }], { kind: 'pop' }); log.scrollTop = log.scrollHeight; };
   if (!voiceMode) {
@@ -340,8 +334,6 @@ export function openAssistant({ autoListen = true, mode } = {}) {
   const orbTap = () => { if (state === 'listening' || state === 'speaking') { hands = false; stopSpeaking(); recog && recog.abort && recog.abort(); setState('idle'); } else { hands = true; quiet = 0; listen(); } };
   if (voiceMode) { orb.onclick = orbTap; orb.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') orbTap(); }; }
   micBtn.onclick = listen; sendBtn.onclick = () => ask(input.value); input.onkeydown = e => { if (e.key === 'Enter') ask(input.value); };
-  mute.style.opacity = .4;
-  mute.onclick = () => { chatVoice = !chatVoice; mute.setAttribute('aria-pressed', String(chatVoice)); mute.setAttribute('aria-label', chatVoice ? 'Couper la voix' : 'Activer la voix'); mute.style.opacity = chatVoice ? 1 : .4; if (!chatVoice) stopSpeaking(); };
 
   // animation de l'orbe : uniquement transform (échelle + rotation)
   let t0 = performance.now();
@@ -355,6 +347,6 @@ export function openAssistant({ autoListen = true, mode } = {}) {
   };
   raf = requestAnimationFrame(frame);
   loadVoices();
-  if (voiceMode && autoListen && canListen) setTimeout(listen, 450);
+  
   return sheet;
 }

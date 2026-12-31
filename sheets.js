@@ -27,7 +27,6 @@ export function openAdd({ date, start, text = '' } = {}) {
     title: "J'ai envie de…", cls: 'wide',
     build: (inner, api) => {
       const input = h('textarea', { class: 'input', rows: 2, placeholder: 'ex : appeler mamie, une heure d\'anglais ce soir, trier mes photos de Zurich', 'aria-label': 'Tâche à faire' }); input.value = text;
-      const mic = h('button', { class: 'iconbtn', 'aria-label': 'Dicter', html: icon('mic'), onclick: () => { if (!canListen) return toast('Dictée indisponible sur ce navigateur.', { icon: 'mic' }); mic.style.background = 'var(--accent)'; mic.style.color = '#fff'; listenOnce({ onInterim: t => { input.value = t; preview(); }, onFinal: t => { input.value = t; preview(); go(); }, onEnd: () => { mic.style.background = ''; mic.style.color = ''; } }); } });
       const prev = h('div', { class: 'add-prev' });
       const out = h('div', { class: 'add-out' });
       const examples = h('div', { class: 'ass-chips' }, ...IDEA_STARTERS.map(x => h('button', { class: 'chip', onclick: () => { input.value = x; preview(); input.focus(); } }, x)));
@@ -52,7 +51,7 @@ export function openAdd({ date, start, text = '' } = {}) {
         prev.append(h('div', { class: 'tk-prev', 'data-t': p.type }, h('span', { class: 'ico', html: icon(TYPE_ICON[p.type]) }), h('b', {}, p.title), h('span', {}, `${TYPES[p.type].label} · ${fmtDur(p.dur)}`)));
       }
       input.addEventListener('input', preview); input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
-      const autoBox = h('div', { class: 'addbox' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, input), mic), prev, h('button', { class: 'btn block', onclick: go, html: `${icon('clock')} Trouver une place` }), out, examples);
+      const autoBox = h('div', { class: 'addbox' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, input)), prev, h('button', { class: 'btn block', onclick: go, html: `${icon('clock')} Trouver une place` }), out, examples);
       // ----- mode 2 : date et heures précises, comme un agenda -----
       const fx = { title: '', type: 'busy', date: date || today(), start: start != null ? start : Math.min(1380, Math.ceil((nowMin() + 15) / 15) * 15), end: null, from: '', to: '', adapt: true };
       fx.end = Math.min(1439, fx.start + 60);

@@ -5,7 +5,7 @@ import { icon, TYPE_ICON } from './art.js';
 import { TYPES, TYPE_KEYS } from './data.js';
 import { fmt, parseHM, DAYS_S, today, uid } from './util.js';
 import { permission, askPermission, scheduleReminders, supported, notifyNow } from './notify.js';
-import { loadVoices, voiceList, bestVoice, speak, respond, canSpeak, stopSpeaking } from './voice.js';
+import { respond } from './voice.js';
 import { applyMotionPrefs, sfx, buzz } from './fx.js';
 import { changed, navigate } from './sheets.js';
 import { regenerateFuture, importSchedule } from './engine.js';
@@ -63,22 +63,16 @@ export function renderSettings(root, ctx) {
   const typeToggles = h('div', { class: 'typetoggles' }, ...TYPE_KEYS.map(k => h('button', { 'data-t': k, 'aria-pressed': String(st.notifTypes[k] !== false), onclick: e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); save(x => { x.notifTypes[k] = on; }); scheduleReminders(); } }, h('span', { html: icon(TYPE_ICON[k], 18) }), TYPES[k].short)));
   root.append(I(card('Notifications', 'bell', permBtn,
     toggle('Un rappel par tâche', 'À l\'heure de chaque créneau', st.notif, v => { save(x => { x.notif = v; }); scheduleReminders(); }),
-    toggle('Rappels parlés', 'L\'assistante annonce la tâche à voix haute quand l\'appli est ouverte', st.spoken, v => save(x => { x.spoken = v; })),
     h('div', { class: 'field' }, h('label', {}, 'Rappels par catégorie'), typeToggles),
     details('Pour des rappels fiables sur Android', h('p', {}, 'Une appli web ne peut pas garantir un rappel à la minute si Android économise la batterie ou si l\'appli est fermée depuis longtemps.'), h('ol', {}, h('li', {}, 'Installe l\'appli : menu de Chrome, puis « Ajouter à l\'écran d\'accueil ».'), h('li', {}, 'Paramètres Android, Applications, Ligne du jour (ou Chrome), Batterie : choisis « Sans restriction ».'), h('li', {}, 'Garde les notifications du site autorisées dans Chrome.'))))));
 
   // Assistante
   const key = h('input', { class: 'input', type: 'password', placeholder: 'Colle ta clé Gemini ici', value: st.geminiKey, autocomplete: 'off', 'aria-label': 'Clé Gemini' }); key.onchange = () => { save(x => { x.geminiKey = key.value.trim(); }); toast(key.value.trim() ? 'Clé enregistrée sur ce téléphone' : 'Clé supprimée', { icon: 'check' }); };
   const nm = h('input', { class: 'input', value: st.assistantName || 'Lia', 'aria-label': "Nom de l'assistante" }); nm.onchange = () => save(x => { x.assistantName = nm.value.trim() || 'Lia'; });
-  const voiceSel = h('select', { class: 'input', 'aria-label': 'Voix' }, h('option', { value: '' }, 'Choix automatique (voix féminine)'));
-  loadVoices().then(vs => { vs.forEach(v => voiceSel.append(h('option', { value: v.voiceURI, selected: st.voiceURI === v.voiceURI }, `${v.name} (${v.lang})${v.localService ? '' : ' · réseau'}`))); const b = bestVoice(); if (!vs.length) voiceSel.append(h('option', { value: '', disabled: true }, 'Aucune voix française trouvée')); }); voiceSel.onchange = () => save(x => { x.voiceURI = voiceSel.value; });
-  const slider = (label, k, min, max, step) => { const out = h('output', {}, String(st[k])); const r = h('input', { type: 'range', min, max, step, value: st[k], 'aria-label': label }); r.oninput = () => { out.textContent = r.value; save(x => { x[k] = +r.value; }); }; return h('div', { class: 'field' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('label', {}, label), out), r); };
-  root.append(I(card('Assistante vocale', 'mic',
+  root.append(I(card('Assistante', 'mic',
     h('div', { class: 'field' }, h('label', {}, 'Clé Gemini (gratuite, une seule fois)'), key, h('small', { class: 'muted', style: { fontWeight: 700 } }, 'Elle reste sur ce téléphone et n\'est envoyée qu\'à Google pour répondre.')),
     h('div', { class: 'row' }, h('a', { class: 'btn ghost sm grow', href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener', html: `${icon('link')} Obtenir ma clé` }), h('button', { class: 'btn soft sm grow', 'data-t': 'project', onclick: async e => { const b = e.currentTarget; b.disabled = true; const r = await respond('Réponds uniquement : connexion réussie, en une courte phrase.'); b.disabled = false; toast(r.via === 'ai' ? 'Gemini répond bien' : (r.note || r.text), { icon: r.via === 'ai' ? 'check' : 'info', ms: 4500 }); }, html: `${icon('bolt')} Tester` })),
-    h('div', { class: 'field' }, h('label', {}, "Nom de l'assistante"), nm),
-    canSpeak ? [h('div', { class: 'field' }, h('label', {}, 'Voix'), voiceSel), slider('Vitesse', 'rate', .8, 1.3, .02), slider('Hauteur', 'pitch', .8, 1.5, .02), h('button', { class: 'btn soft block', 'data-t': 'social', onclick: () => speak(`Salut ${s.name}, c'est ${S().settings.assistantName || 'Lia'}. On s'organise une belle journée ?`, { force: true }), html: `${icon('speaker')} Écouter la voix` })] : h('p', { class: 'warnline' }, 'Synthèse vocale indisponible sur ce navigateur.'),
-    details('Une voix plus naturelle sur Android', h('p', {}, 'La voix est gratuite et vient de ton téléphone. Pour la meilleure qualité :'), h('ol', {}, h('li', {}, 'Paramètres Android, Système, Langues, Synthèse vocale.'), h('li', {}, 'Moteur : « Synthèse vocale Google ». Installe les données vocales françaises.'), h('li', {}, 'Choisis une voix féminine de qualité haute, puis sélectionne-la ci-dessus.')), h('p', {}, 'Ça reste de la synthèse vocale gratuite : on l\'entend, mais elle est agréable.')))));
+    h('div', { class: 'field' }, h('label', {}, "Nom de l'assistante"), nm))));
 
   // Apparence
   const colors = h('div', { class: 'colorgrid' }, ...TYPE_KEYS.map(k => { const c = h('input', { type: 'color', value: st.colors[k] || TYPES[k].color, 'aria-label': 'Couleur ' + TYPES[k].label }); c.oninput = () => { save(x => { x.colors[k] = c.value; }); applyColors(); }; return h('label', { class: 'cpick', 'data-t': k }, c, h('span', {}, TYPES[k].short)); }));

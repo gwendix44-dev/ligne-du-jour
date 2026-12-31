@@ -341,3 +341,11 @@ body:has(.sheet.ass-voice) .veil{background:transparent!important;backdrop-filte
 .onb-dots i.on{background:var(--accent)}
 .boot{background:var(--bg)}
 input[type=color]{background:none}
+
+/* Assistante : conversation seule, le journal prend la place */
+.ass-sheet .ass-inner{display:flex;flex-direction:column;align-items:stretch;flex:1;min-height:0;overflow:hidden}
+.ass-sheet .ass-log{flex:1;max-height:none;min-height:0;align-content:start;overflow:auto}
+.ass-sheet .ass-chips,.ass-sheet .ass-bar{flex:none}
+.ass-status:empty,.ass-live:empty{display:none}
+.ass-sheet .ass-status{font:500 13px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.msg.me{justify-self:end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}

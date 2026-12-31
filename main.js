@@ -11,7 +11,6 @@ import { openAdd, openCatchup, openTempted } from './sheets.js';
 import { openFocus, openWorkout } from './timer.js';
 import { renderToday } from './today.js';
 import { renderPlanning } from './planning.js';
-import { renderVideos } from './videos.js';
 import { renderStats } from './stats.js';
 import { renderSettings, applyColors } from './settings.js';
 import { openOnboarding } from './onboarding.js';
@@ -19,7 +18,6 @@ import { openOnboarding } from './onboarding.js';
 const TABS = [
   { k: 'today', label: "Aujourd'hui", ic: 'today', fn: renderToday },
   { k: 'plan', label: 'Semaine', ic: 'calendar', fn: renderPlanning },
-  { k: 'videos', label: 'Vidéos', ic: 'film', fn: renderVideos },
   { k: 'stats', label: 'Progrès', ic: 'chart', fn: renderStats },
 ];
 const RENDER = { settings: renderSettings, ...Object.fromEntries(TABS.map(t => [t.k, t.fn])) };
@@ -29,9 +27,9 @@ function buildShell() {
   const app = $('#app'); app.innerHTML = '';
   root = h('main', { class: 'shell', id: 'main' });
   const mk = t => h('button', { class: 'tab', 'data-tab': t.k, 'aria-label': t.label, onclick: () => go(t.k) }, h('span', { html: icon(t.ic) }), h('small', {}, t.label));
-  nav = h('nav', { class: 'nav', 'aria-label': 'Navigation' }, mk(TABS[0]), mk(TABS[1]),
-    h('button', { class: 'orb', 'aria-label': 'Parler à l\'assistante', onclick: () => openAssistant({ autoListen: true }), html: icon('mic') }),
-    mk(TABS[2]), mk(TABS[3]), h('span', { class: 'spacer' }), h('button', { class: 'tab', 'data-tab': 'settings', 'aria-label': 'Réglages', onclick: () => go('settings') }, h('span', { html: icon('gear') }), h('small', {}, 'Réglages')));
+  nav = h('nav', { class: 'nav', 'aria-label': 'Navigation' }, mk(TABS[0]), mk(TABS[1]), mk(TABS[2]),
+    h('button', { class: 'orb', 'aria-label': 'Écrire à l\'assistante', onclick: () => openAssistant(), html: icon('chat') }),
+    h('span', { class: 'spacer' }), h('button', { class: 'tab', 'data-tab': 'settings', 'aria-label': 'Réglages', onclick: () => go('settings') }, h('span', { html: icon('gear') }), h('small', {}, 'Réglages')));
   fab = h('button', { class: 'fab', onclick: () => openAdd({}), 'aria-label': 'Ajouter une tâche' }, h('span', { class: 'plus', html: icon('plus') }));
   app.append(root, nav, fab);
 }

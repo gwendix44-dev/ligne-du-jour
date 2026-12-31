@@ -13,6 +13,7 @@ const P = {
   moon: '<path d="M20 14.3A8.6 8.6 0 0 1 9.7 4a8.6 8.6 0 1 0 10.3 10.3z"/><path d="M16 4.2v2.4M14.8 5.4h2.4"/>',
   train: '<rect x="4.5" y="3.5" width="15" height="14" rx="4"/><path d="M4.5 11h15M8.5 17.5l-2 3M15.5 17.5l2 3"/><circle cx="8.5" cy="14.2" r=".9" fill="currentColor"/><circle cx="15.5" cy="14.2" r=".9" fill="currentColor"/><path d="M9.5 6.7h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  chat: '<path d="M4 5.5h16v10H9.5L5 19v-3.5H4z"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   check: '<path d="m5 12.8 4.2 4.2L19 7.2"/>',
   chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>',

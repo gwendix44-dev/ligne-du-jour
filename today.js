@@ -55,7 +55,7 @@ export function renderToday(root, ctx) {
   const alerts = buildAlerts(d, date, isToday);
 
   // ----- champ d'ajout -----
-  root.append(I(h('button', { class: 'addfield', onclick: () => openAdd({ date: undefined }), 'aria-label': "Ajouter une tâche" }, h('span', { class: 'plus', html: icon('plus') }), h('span', {}, "J'ai envie de faire…"), h('span', { class: 'mic', html: icon('mic') }))));
+  root.append(I(h('button', { class: 'addfield', onclick: () => openAdd({ date: undefined }), 'aria-label': "Ajouter une tâche" }, h('span', { class: 'plus', html: icon('plus') }), h('span', {}, "J'ai envie de faire…"))));
 
   // ----- 2 colonnes (tablette) -----
   const layout = I(h('div', { class: 'two-col' }));
@@ -201,7 +201,6 @@ function buildAlerts(d, date, isToday) {
     const mt = d.tasks.find(x => x.tag === 'montage' && !x.done);
     if (dow(date) === 4 && n >= 20 * 60 + 30 && mt && !dismissed('thu')) mkAlert('thu', 'clapper', 'var(--danger)', 'Montage pas fini', 'La vidéo sort samedi. Termine l\'export ce soir ou demain matin.');
     const lp = lastPublishedDays();
-    if ((lp == null || lp > 7) && !dismissed('pub')) mkAlert('pub', 'youtube', 'var(--danger)', lp == null ? 'Aucune vidéo enregistrée' : `Pas de vidéo depuis ${lp} jours`, 'Ta chaîne attend. Une vidéo par semaine, publiée le samedi.', h('button', { class: 'btn sm', onclick: () => navigate('videos') }, 'Voir mes vidéos'));
     if (dow(date) === 0 && n >= 17 * 60 && !dismissed('bilan')) mkAlert('bilan', 'chart', 'var(--accent)', 'Ton bilan de la semaine est prêt', 'Regarde ta semaine et choisis ton objectif pour la suivante.', h('button', { class: 'btn sm', onclick: () => openBilan() }, 'Ouvrir le bilan'));
     const late3 = Object.entries(s.sleep).sort().slice(-3).filter(([, v]) => v.bed != null && v.bed > 30 && v.bed < 300);
     if (late3.length >= 3 && !dismissed('sleep')) mkAlert('sleep', 'moon', 'var(--ink-2)', 'Tu te couches tard', 'Trois nuits de suite après 00h30. Ce soir, téléphone posé à 23h.');

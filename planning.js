@@ -55,8 +55,4 @@ export function renderPlanning(root, ctx) {
   wrap.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) navigate('plan', { week: addDays(ws, dx < 0 ? 7 : -7) }); }, { passive: true });
   root.append(I(wrap));
 
-  // semaine type
-  root.append(I(h('div', { class: 'sec-title' }, h('h2', {}, 'Ta semaine vidéo'), h('small', {}, 'à rebours depuis samedi'))));
-  const order = [1, 2, 3, 4, 5, 6, 0];
-  root.append(I(h('section', { class: 'card vidweek' }, ...order.map(k => h('div', { class: 'vrow' + (dow(today()) === k ? ' now' : '') }, h('b', {}, cap(DAYS[k]).slice(0, 3) + '.'), h('span', {}, WEEK_EDIT[k].title))))));
 }
